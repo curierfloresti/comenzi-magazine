@@ -221,13 +221,18 @@
       <div class="delivery-price" id="delivery-price" aria-live="polite">Alege localitatea pentru a vedea costul livrării.</div>
       <div class="delivery-price" id="payment-total" aria-live="polite" hidden></div>
       <div id="notice" class="notice" role="status"></div><button class="submit" id="submit-button" type="submit">Trimite comanda&nbsp; →</button>
-      <p class="privacy">Datele introduse vor fi folosite pentru procesarea și confirmarea comenzii.<br>Pentru informații și neclarități, apelați la tel. <a href="tel:060304052">060304052</a>.</p>
+      <p class="privacy">Datele introduse vor fi folosite pentru procesarea și confirmarea comenzii.<span id="phone-contact"><br>Pentru informații și neclarități, apelați la tel. <a href="tel:060304052">060304052</a>.</span></p>
     </form>
   </main>
   <footer>Livrările se efectuează zilnic între 09:00 și 22:00.<br>Comanda este confirmată după ce primești un răspuns de la curier.</footer>
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
   <script>
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
+    const phoneContact=document.getElementById('phone-contact');
+    const chisinauTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    function updatePhoneContactVisibility(){const timeParts=chisinauTime.formatToParts(new Date()),hour=Number(timeParts.find(part=>part.type==='hour').value),minute=Number(timeParts.find(part=>part.type==='minute').value),minutesSinceMidnight=hour*60+minute;phoneContact.hidden=minutesSinceMidnight<9*60||minutesSinceMidnight>=22*60;}
+    updatePhoneContactVisibility();
+    window.setInterval(updatePhoneContactVisibility,30_000);
     const STORE_ASSETS={Bravo:'assets/bravo-logo.png','Amore Sushi':'assets/amore-sushi.jpeg',Panda:'assets/panda-logo.jpeg',Farmacie:'assets/farmacie-logo.png',Davidan:'assets/davidan-store.jpeg','Casa perfectă și curată':'assets/casa-perfecta-si-curata.png'};
     const AMORE_PRODUCTS=[
       {name:'Philadelphia classic',price:135,category:'Rolluri'},
