@@ -168,6 +168,17 @@
     .winter-season .delivery-price { background:rgba(226,241,250,.8); color:#194d6c; }
     .winter-season .submit { background:linear-gradient(180deg,#328ab6,#216b91); }
     .winter-season .notice.success { border-color:#3786a9; background:#e0f2eb; color:#174f43; }
+    .locality-control { position:relative; }
+    .locality-control select { opacity:0; pointer-events:none; }
+    .locality-trigger { position:absolute; inset:0; width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid rgba(188,205,195,.8); border-radius:13px; background:rgba(255,255,255,.72); color:var(--ink); padding:13px 14px; text-align:left; font:400 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }
+    .locality-trigger:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
+    .locality-error { color:#8d2b1d; font-size:13px; }
+    dialog.locality-dialog,body.winter-season dialog.locality-dialog { width:min(300px,max(225px,58vw),calc(100vw - 32px)); max-height:56vh; max-height:56dvh; border:1px solid rgba(150,160,165,.55); border-radius:30px; background:rgba(246,251,253,.78); color:#101010; box-shadow:0 12px 35px rgba(0,0,0,.16); backdrop-filter:blur(20px) saturate(170%); -webkit-backdrop-filter:blur(20px) saturate(170%); }
+    dialog.locality-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    .locality-list { overflow-y:auto; overscroll-behavior:contain; padding:6px 0; }
+    .locality-option { width:100%; min-height:36px; display:flex; align-items:center; gap:8px; padding:7px 14px; border:0; background:transparent; color:#101010; font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:left; cursor:pointer; }
+    .locality-option:focus-visible { outline:2px solid var(--green); outline-offset:-2px; }
+    .locality-check { width:16px; flex:none; text-align:center; font-weight:800; }
     @media(prefers-reduced-motion:reduce){.winter-snow span,.winter-store-snow span{animation:none;opacity:.65;top:20%;}}
     @media(max-width:650px){main{margin-top:28px}.stores{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:17px}.hero-image{border-radius:20px}}@media(max-width:460px){.fields{grid-template-columns:1fr}.wide,.delivery-price{grid-column:auto}.store-card{min-height:138px}.amore-category{min-height:86px;padding:10px}.amore-selection-total{padding:9px;font-size:13px}}
   </style>
@@ -790,6 +801,78 @@
     const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.';const bravoSelections=new Map(),STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'}},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     localitySelect.addEventListener('invalid',()=>{localitySelect.setCustomValidity(localitySelect.validity.valueMissing?'Selectați locația dumneavoastră.':'');});
     localitySelect.addEventListener('change',()=>{localitySelect.setCustomValidity('');});
+    if(/Android/i.test(navigator.userAgent)&&typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function'){
+      const control=document.createElement('span'),trigger=document.createElement('button'),error=document.createElement('span'),picker=document.createElement('dialog'),list=document.createElement('div');
+      control.className='locality-control';
+      localitySelect.before(control);
+      control.append(localitySelect,trigger);
+      localitySelect.tabIndex=-1;
+      localitySelect.setAttribute('aria-hidden','true');
+      trigger.type='button';
+      trigger.className='locality-trigger';
+      trigger.setAttribute('aria-label','Satul sau orașul');
+      trigger.setAttribute('aria-haspopup','dialog');
+      trigger.setAttribute('aria-describedby','locality-error');
+      error.id='locality-error';
+      error.className='locality-error';
+      error.setAttribute('role','alert');
+      control.after(error);
+      picker.className='locality-dialog';
+      picker.setAttribute('aria-label','Alege localitatea');
+      list.className='locality-list';
+      picker.append(list);
+      document.body.append(picker);
+      function updateLocalityTrigger(){
+        const text=document.createElement('span'),arrow=document.createElement('span');
+        text.textContent=localitySelect.selectedOptions[0].textContent;
+        arrow.textContent='⌃⌄';
+        arrow.setAttribute('aria-hidden','true');
+        trigger.replaceChildren(text,arrow);
+        error.textContent='';
+        trigger.removeAttribute('aria-invalid');
+      }
+      trigger.addEventListener('click',()=>{
+        list.replaceChildren();
+        let selectedButton;
+        for(const option of localitySelect.options){
+          if(!option.value)continue;
+          const button=document.createElement('button'),check=document.createElement('span'),text=document.createElement('span');
+          button.type='button';
+          button.className='locality-option';
+          button.setAttribute('aria-pressed',String(option.selected));
+          check.className='locality-check';
+          check.textContent=option.selected?'✓':'';
+          check.setAttribute('aria-hidden','true');
+          text.textContent=option.textContent;
+          button.append(check,text);
+          button.addEventListener('click',()=>{
+            localitySelect.value=option.value;
+            localitySelect.dispatchEvent(new Event('change',{bubbles:true}));
+            picker.close();
+          });
+          list.append(button);
+          if(option.selected)selectedButton=button;
+        }
+        picker.showModal();
+        document.body.classList.add('dialog-open');
+        const focused=selectedButton||list.firstElementChild;
+        if(focused){
+          focused.focus({preventScroll:true});
+          list.scrollTop=selectedButton?selectedButton.offsetTop-list.offsetTop-list.clientHeight/2+selectedButton.offsetHeight/2:0;
+        }
+      });
+      picker.addEventListener('click',event=>{if(event.target===picker)picker.close();});
+      picker.addEventListener('close',()=>{document.body.classList.remove('dialog-open');trigger.focus({preventScroll:true});});
+      localitySelect.addEventListener('invalid',event=>{
+        event.preventDefault();
+        error.textContent='Selectați locația dumneavoastră.';
+        trigger.setAttribute('aria-invalid','true');
+        trigger.focus();
+      });
+      localitySelect.addEventListener('change',updateLocalityTrigger);
+      form.addEventListener('reset',()=>setTimeout(updateLocalityTrigger,0));
+      updateLocalityTrigger();
+    }
     function storeMinuteOfDay(at=new Date()){const parts=Object.fromEntries(storeTimeFormatter.formatToParts(at).filter(part=>part.type==='hour'||part.type==='minute').map(part=>[part.type,Number(part.value)]));return parts.hour*60+parts.minute;}
     function isStoreOpen(store,at=new Date()){const hours=STORE_HOURS[store];if(!hours)return true;const minuteOfDay=storeMinuteOfDay(at);return minuteOfDay>=hours.openingMinute&&minuteOfDay<hours.closingMinute;}
     const storeOpenStates=new Map(Object.keys(STORE_HOURS).map(store=>[store,isStoreOpen(store)])),storeDrafts=new Map();
