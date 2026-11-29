@@ -132,6 +132,7 @@
     body.winter-season { --ink:#19334b; --muted:#5e7387; --green:#267ba5; --line:rgba(255,255,255,.86); --glass:rgba(248,252,255,.72); isolation:isolate; background-color:#edf4fa; background-image:radial-gradient(3px 3px at 24px 32px,rgba(255,255,255,.86) 48%,transparent 60%),radial-gradient(2px 2px at 115px 92px,rgba(255,255,255,.78) 48%,transparent 60%),radial-gradient(3px 3px at 78px 148px,rgba(255,255,255,.72) 48%,transparent 60%),radial-gradient(2px 2px at 152px 62px,rgba(255,255,255,.76) 48%,transparent 60%),radial-gradient(2px 2px at 38px 126px,rgba(255,255,255,.8) 48%,transparent 60%),radial-gradient(circle at 12% 8%,rgba(174,217,243,.66),transparent 30%),radial-gradient(circle at 92% 18%,rgba(246,230,190,.48),transparent 30%),radial-gradient(circle at 70% 92%,rgba(190,224,242,.6),transparent 34%); background-repeat:repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat; background-size:170px 180px,230px 240px,290px 310px,360px 390px,440px 470px,auto,auto,auto; }
     .winter-snow { display:none; }
     .winter-season .winter-snow { position:fixed; inset:0; z-index:0; display:block; overflow:hidden; pointer-events:none; }
+    .winter-season.winter-snow-ended .winter-snow,.winter-season.winter-snow-ended .winter-store-snow { display:none; }
     .winter-snow span { position:absolute; top:-8vh; left:8%; color:rgba(255,255,255,.88); font-size:30px; text-shadow:0 1px 5px rgba(74,129,161,.28); animation:winter-snowfall 19s linear infinite; }
     .winter-snow span:nth-child(2) { left:19%; font-size:22px; animation-duration:24s; animation-delay:-13s; }
     .winter-snow span:nth-child(3) { left:31%; font-size:36px; animation-duration:21s; animation-delay:-6s; }
@@ -884,12 +885,11 @@
         window.location.href='./admin.html';
       }
     });
-    const winterThemeEnds=new Date(2027,2,1);
+    const winterSnowEnds=new Date(2027,2,1);
     function updateWinterTheme(now=new Date()){
-      const active=now<winterThemeEnds;
-      document.body.classList.toggle('winter-season',active);
-      document.querySelector('meta[name="theme-color"]').content=active?'#edf4fa':'#eef3ef';
-      return active;
+      document.body.classList.add('winter-season');
+      document.body.classList.toggle('winter-snow-ended',now>=winterSnowEnds);
+      document.querySelector('meta[name="theme-color"]').content='#edf4fa';
     }
     updateWinterTheme();setInterval(updateWinterTheme,60*60*1000);
     async function refreshOrdersStatus(){
