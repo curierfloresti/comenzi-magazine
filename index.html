@@ -132,13 +132,20 @@
     dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); }
     .store-dialog-banner { background:linear-gradient(135deg,rgba(185,230,245,.62),rgba(255,255,255,.38)); border-bottom:1px solid rgba(255,255,255,.55); }
     body.winter-season dialog { background:rgba(235,246,253,.66); }
-    .locality-dialog-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px 20px; border-bottom:1px solid rgba(255,255,255,.65); }
-    .locality-dialog-header h2 { margin:0; font-size:20px; }
-    .locality-dialog-close { flex:none; width:40px; height:40px; border:1px solid rgba(255,255,255,.8); border-radius:50%; background:rgba(255,255,255,.7); color:var(--ink); font-size:24px; cursor:pointer; }
-    .locality-options { overflow-y:auto; overscroll-behavior:contain; padding:12px; }
-    .locality-option { display:flex; align-items:center; gap:12px; padding:14px; margin-bottom:8px; border:1px solid rgba(255,255,255,.8); border-radius:14px; background:rgba(255,255,255,.72); color:var(--ink); cursor:pointer; }
-    .locality-option input { width:20px; height:20px; margin:0; accent-color:var(--green); flex:none; }
-    .locality-option span { flex:1; }
+    #locality-dialog { width:min(460px,calc(100% - 36px)); max-height:min(82vh,760px); max-height:min(82dvh,760px); height:auto; padding:8px 0; border-radius:34px; background:rgba(239,248,253,.78); box-shadow:0 24px 80px rgba(24,50,70,.22),inset 0 1px 0 rgba(255,255,255,.9); }
+    #locality-dialog::backdrop { background:rgba(22,42,58,.16); backdrop-filter:blur(15px) saturate(140%); -webkit-backdrop-filter:blur(15px) saturate(140%); }
+    body.winter-season #locality-dialog { background:rgba(239,248,253,.78); }
+    .locality-dialog-header { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; clip-path:inset(50%); }
+    .locality-dialog-close { display:none; }
+    .locality-options { max-height:calc(82vh - 16px); max-height:calc(82dvh - 16px); overflow-y:auto; overscroll-behavior:contain; padding:0; scrollbar-width:thin; }
+    .locality-option { display:flex; align-items:center; gap:12px; min-height:68px; padding:13px 22px; border:0; border-radius:0; background:transparent; color:var(--ink); cursor:pointer; font-size:clamp(20px,4.8vw,22px); font-weight:500; }
+    .locality-option:not(:last-child) { border-bottom:1px solid rgba(95,120,133,.16); }
+    .locality-option:has(input:checked) { background:rgba(255,255,255,.24); }
+    .locality-option:focus-within { background:rgba(255,255,255,.36); }
+    .locality-option input { position:absolute; width:1px; height:1px; opacity:0; }
+    .locality-option .locality-check { display:grid; width:22px; flex:none; place-items:center; font-size:24px; font-weight:700; }
+    .locality-option input:checked + .locality-check::before { content:"✓"; }
+    .locality-option .locality-name { flex:1; }
     footer { color:var(--muted); text-align:center; font-size:12px; padding:0 16px 28px; }
     body.winter-season { --ink:#19334b; --muted:#5e7387; --green:#267ba5; --line:rgba(255,255,255,.86); --glass:rgba(248,252,255,.72); isolation:isolate; background-color:#edf4fa; background-image:radial-gradient(3px 3px at 24px 32px,rgba(255,255,255,.86) 48%,transparent 60%),radial-gradient(2px 2px at 115px 92px,rgba(255,255,255,.78) 48%,transparent 60%),radial-gradient(3px 3px at 78px 148px,rgba(255,255,255,.72) 48%,transparent 60%),radial-gradient(2px 2px at 152px 62px,rgba(255,255,255,.76) 48%,transparent 60%),radial-gradient(2px 2px at 38px 126px,rgba(255,255,255,.8) 48%,transparent 60%),radial-gradient(circle at 12% 8%,rgba(174,217,243,.66),transparent 30%),radial-gradient(circle at 92% 18%,rgba(246,230,190,.48),transparent 30%),radial-gradient(circle at 70% 92%,rgba(190,224,242,.6),transparent 34%); background-repeat:repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat; background-size:170px 180px,230px 240px,290px 310px,360px 390px,440px 470px,auto,auto,auto; }
     .winter-snow { display:none; }
@@ -802,17 +809,18 @@
     function openLocalityDialog(){
       localityOptions.replaceChildren();
       for(const option of localitySelect.options){
-        if(!option.value)continue;
-        const label=document.createElement('label'),radio=document.createElement('input'),text=document.createElement('span');
+        const label=document.createElement('label'),radio=document.createElement('input'),check=document.createElement('span'),text=document.createElement('span');
         label.className='locality-option';
         radio.type='radio';radio.name='locality-choice';radio.value=option.value;radio.checked=option.selected;
+        check.className='locality-check';check.setAttribute('aria-hidden','true');
+        text.className='locality-name';
         text.textContent=option.textContent;
         radio.addEventListener('change',()=>{
           localitySelect.value=radio.value;
           localitySelect.dispatchEvent(new Event('change',{bubbles:true}));
           localityDialog.close();
         });
-        label.append(radio,text);localityOptions.append(label);
+        label.append(radio,check,text);localityOptions.append(label);
       }
       localityDialog.showModal();
       document.body.classList.add('dialog-open');
@@ -825,7 +833,7 @@
       if(['Enter',' ','ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();if(!localityDialog.open)openLocalityDialog();}
     });
     localityDialog.querySelector('.locality-dialog-close').addEventListener('click',()=>localityDialog.close());
-    localityDialog.addEventListener('close',()=>document.body.classList.remove('dialog-open'));
+    localityDialog.addEventListener('close',()=>{document.body.classList.remove('dialog-open');localitySelect.focus();});
     function storeMinuteOfDay(at=new Date()){const parts=Object.fromEntries(storeTimeFormatter.formatToParts(at).filter(part=>part.type==='hour'||part.type==='minute').map(part=>[part.type,Number(part.value)]));return parts.hour*60+parts.minute;}
     function isStoreOpen(store,at=new Date()){const hours=STORE_HOURS[store];if(!hours)return true;const minuteOfDay=storeMinuteOfDay(at);return minuteOfDay>=hours.openingMinute&&minuteOfDay<hours.closingMinute;}
     const storeOpenStates=new Map(Object.keys(STORE_HOURS).map(store=>[store,isStoreOpen(store)])),storeDrafts=new Map();
