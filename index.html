@@ -132,20 +132,6 @@
     dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); }
     .store-dialog-banner { background:linear-gradient(135deg,rgba(185,230,245,.62),rgba(255,255,255,.38)); border-bottom:1px solid rgba(255,255,255,.55); }
     body.winter-season dialog { background:rgba(235,246,253,.66); }
-    #locality-dialog { width:min(460px,calc(100% - 36px)); max-height:min(82vh,760px); max-height:min(82dvh,760px); height:auto; padding:8px 0; border-radius:34px; background:rgba(239,248,253,.78); box-shadow:0 24px 80px rgba(24,50,70,.22),inset 0 1px 0 rgba(255,255,255,.9); }
-    #locality-dialog::backdrop { background:rgba(22,42,58,.16); backdrop-filter:blur(15px) saturate(140%); -webkit-backdrop-filter:blur(15px) saturate(140%); }
-    body.winter-season #locality-dialog { background:rgba(239,248,253,.78); }
-    .locality-dialog-header { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; clip-path:inset(50%); }
-    .locality-dialog-close { display:none; }
-    .locality-options { max-height:calc(82vh - 16px); max-height:calc(82dvh - 16px); overflow-y:auto; overscroll-behavior:contain; padding:0; scrollbar-width:thin; }
-    .locality-option { display:flex; align-items:center; gap:12px; min-height:68px; padding:13px 22px; border:0; border-radius:0; background:transparent; color:var(--ink); cursor:pointer; font-size:clamp(20px,4.8vw,22px); font-weight:500; }
-    .locality-option:not(:last-child) { border-bottom:1px solid rgba(95,120,133,.16); }
-    .locality-option:has(input:checked) { background:rgba(255,255,255,.24); }
-    .locality-option:focus-within { background:rgba(255,255,255,.36); }
-    .locality-option input { position:absolute; width:1px; height:1px; opacity:0; }
-    .locality-option .locality-check { display:grid; width:22px; flex:none; place-items:center; font-size:24px; font-weight:700; }
-    .locality-option input:checked + .locality-check::before { content:"✓"; }
-    .locality-option .locality-name { flex:1; }
     footer { color:var(--muted); text-align:center; font-size:12px; padding:0 16px 28px; }
     body.winter-season { --ink:#19334b; --muted:#5e7387; --green:#267ba5; --line:rgba(255,255,255,.86); --glass:rgba(248,252,255,.72); isolation:isolate; background-color:#edf4fa; background-image:radial-gradient(3px 3px at 24px 32px,rgba(255,255,255,.86) 48%,transparent 60%),radial-gradient(2px 2px at 115px 92px,rgba(255,255,255,.78) 48%,transparent 60%),radial-gradient(3px 3px at 78px 148px,rgba(255,255,255,.72) 48%,transparent 60%),radial-gradient(2px 2px at 152px 62px,rgba(255,255,255,.76) 48%,transparent 60%),radial-gradient(2px 2px at 38px 126px,rgba(255,255,255,.8) 48%,transparent 60%),radial-gradient(circle at 12% 8%,rgba(174,217,243,.66),transparent 30%),radial-gradient(circle at 92% 18%,rgba(246,230,190,.48),transparent 30%),radial-gradient(circle at 70% 92%,rgba(190,224,242,.6),transparent 34%); background-repeat:repeat,repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat; background-size:170px 180px,230px 240px,290px 310px,360px 390px,440px 470px,auto,auto,auto; }
     .winter-snow { display:none; }
@@ -227,7 +213,6 @@
     </form>
   </main>
   <footer>Livrările se efectuează zilnic între 09:00 și 22:00.<br>Comanda este confirmată după ce primești un răspuns de la curier.</footer>
-  <dialog id="locality-dialog" aria-labelledby="locality-dialog-title"><div class="locality-dialog-header"><h2 id="locality-dialog-title">Selectați locația dumneavoastră</h2><button class="locality-dialog-close" type="button" aria-label="Închide">×</button></div><div class="locality-options" role="radiogroup" aria-labelledby="locality-dialog-title"></div></dialog>
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
   <script>
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
@@ -805,35 +790,6 @@
     const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.';const bravoSelections=new Map(),STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'}},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     localitySelect.addEventListener('invalid',()=>{localitySelect.setCustomValidity(localitySelect.validity.valueMissing?'Selectați locația dumneavoastră.':'');});
     localitySelect.addEventListener('change',()=>{localitySelect.setCustomValidity('');});
-    const localityDialog=document.getElementById('locality-dialog'),localityOptions=localityDialog.querySelector('.locality-options');
-    function openLocalityDialog(){
-      localityOptions.replaceChildren();
-      for(const option of localitySelect.options){
-        const label=document.createElement('label'),radio=document.createElement('input'),check=document.createElement('span'),text=document.createElement('span');
-        label.className='locality-option';
-        radio.type='radio';radio.name='locality-choice';radio.value=option.value;radio.checked=option.selected;
-        check.className='locality-check';check.setAttribute('aria-hidden','true');
-        text.className='locality-name';
-        text.textContent=option.textContent;
-        radio.addEventListener('change',()=>{
-          localitySelect.value=radio.value;
-          localitySelect.dispatchEvent(new Event('change',{bubbles:true}));
-          localityDialog.close();
-        });
-        label.append(radio,check,text);localityOptions.append(label);
-      }
-      localityDialog.showModal();
-      document.body.classList.add('dialog-open');
-      (localityOptions.querySelector('input:checked')||localityOptions.querySelector('input'))?.focus();
-    }
-    localitySelect.setAttribute('aria-haspopup','dialog');
-    localitySelect.addEventListener('pointerdown',event=>event.preventDefault());
-    localitySelect.addEventListener('click',event=>{event.preventDefault();if(!localityDialog.open)openLocalityDialog();});
-    localitySelect.addEventListener('keydown',event=>{
-      if(['Enter',' ','ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();if(!localityDialog.open)openLocalityDialog();}
-    });
-    localityDialog.querySelector('.locality-dialog-close').addEventListener('click',()=>localityDialog.close());
-    localityDialog.addEventListener('close',()=>{document.body.classList.remove('dialog-open');localitySelect.focus();});
     function storeMinuteOfDay(at=new Date()){const parts=Object.fromEntries(storeTimeFormatter.formatToParts(at).filter(part=>part.type==='hour'||part.type==='minute').map(part=>[part.type,Number(part.value)]));return parts.hour*60+parts.minute;}
     function isStoreOpen(store,at=new Date()){const hours=STORE_HOURS[store];if(!hours)return true;const minuteOfDay=storeMinuteOfDay(at);return minuteOfDay>=hours.openingMinute&&minuteOfDay<hours.closingMinute;}
     const storeOpenStates=new Map(Object.keys(STORE_HOURS).map(store=>[store,isStoreOpen(store)])),storeDrafts=new Map();
