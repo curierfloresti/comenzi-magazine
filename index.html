@@ -98,7 +98,7 @@
     .store-card[data-store="Bravo"] img { object-fit:cover; }
     .store-card[data-store="Farmacie"] img { object-fit:contain; }
     .store-card[data-store="Panda"] img { background:#fff; }
-    .store-card[data-store="Davidan"] img { object-fit:cover; object-position:center top; }
+    .store-card[data-store="Davidan"] img { object-fit:contain; object-position:center; }
     .store-card[data-store="Casa perfectă și curată"] img { object-fit:cover; object-position:center; max-width:170px; height:76px; border-radius:12px; }
     .store-card strong { font-size:15px; }.store-card small { color:var(--muted); font-size:12px; }.store-status { min-height:18px; display:grid; gap:2px; color:var(--green); font-size:12px; font-weight:750; }.store-closing-time { font-size:11px; font-weight:600; }
     .amore-catalog[hidden],.amore-category-grid[hidden],.store-input[hidden] { display:none; }
@@ -226,7 +226,7 @@
           <button class="store-card" type="button" data-store="Amore Sushi" aria-pressed="false"><img src="assets/amore-sushi.jpeg" alt="Amore Sushi"><strong>Amore Sushi</strong><small data-store-description="Sushi și role">Sushi și role</small><span class="store-status"></span></button>
           <button class="store-card" type="button" data-store="Panda" aria-pressed="false"><img src="assets/panda-logo.jpeg" alt="Panda Central Point"><strong>Panda</strong><small data-store-description="Shaorma și kebab">Shaorma și kebab</small><span class="store-status"></span></button>
           <button class="store-card" type="button" data-store="Farmacie" aria-pressed="false"><img src="assets/farmacie-logo.jpeg" alt="Farmacie Medicamente"><strong>Farmacie</strong><small data-store-description="Produse farmaceutice">Produse farmaceutice</small><span class="store-status"></span></button>
-          <button class="store-card" type="button" data-store="Davidan" aria-pressed="false"><img src="assets/davidan-store.jpeg" alt="Magazin Davidan"><strong>Davidan</strong><small data-store-description="Cafenea și produse de patiserie">Cafenea și produse de patiserie</small><span class="store-status"></span></button>
+          <button class="store-card" type="button" data-store="Davidan" aria-pressed="false"><img src="assets/davidan-store.png" alt="Magazin Davidan"><strong>Davidan</strong><small data-store-description="Cafenea și produse de patiserie">Cafenea și produse de patiserie</small><span class="store-status"></span></button>
           <button class="store-card" type="button" data-store="Casa perfectă și curată" aria-pressed="false"><img src="assets/casa-perfecta-si-curata.png" alt="Casa perfectă și curată"><strong>Casa perfectă și curată</strong><small data-store-description="Produse pentru casă și curățenie">Produse pentru casă și curățenie</small><span class="store-status"></span></button>
           <div class="winter-store-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
         </div>
@@ -290,7 +290,7 @@
     function updatePhoneContactVisibility(){const timeParts=chisinauTime.formatToParts(new Date()),hour=Number(timeParts.find(part=>part.type==='hour').value),minute=Number(timeParts.find(part=>part.type==='minute').value),minutesSinceMidnight=hour*60+minute;phoneContact.hidden=minutesSinceMidnight<9*60||minutesSinceMidnight>=22*60;}
     updatePhoneContactVisibility();
     window.setInterval(updatePhoneContactVisibility,30_000);
-    const STORE_ASSETS={Bravo:'assets/bravo-logo.png','Amore Sushi':'assets/amore-sushi.jpeg',Panda:'assets/panda-logo.jpeg',Farmacie:'assets/farmacie-logo.jpeg',Davidan:'assets/davidan-store.jpeg','Casa perfectă și curată':'assets/casa-perfecta-si-curata.png'};
+    const STORE_ASSETS={Bravo:'assets/bravo-logo.png','Amore Sushi':'assets/amore-sushi.jpeg',Panda:'assets/panda-logo.jpeg',Farmacie:'assets/farmacie-logo.jpeg',Davidan:'assets/davidan-store.png','Casa perfectă și curată':'assets/casa-perfecta-si-curata.png'};
     const AMORE_PRODUCTS=[
       {name:'Philadelphia classic',price:135,category:'Rolluri'},
       {name:'Philadelphia avocado',price:135,category:'Rolluri'},
