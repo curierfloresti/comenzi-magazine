@@ -1,4 +1,4 @@
-const CACHE_NAME='comenzi-floresti-pwa-v8';
+const CACHE_NAME='comenzi-floresti-pwa-v9';
 const APP_SHELL='./index.html';
 
 self.addEventListener('install',event=>{
