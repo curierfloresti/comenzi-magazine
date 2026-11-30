@@ -142,8 +142,8 @@
     .store-dialog-banner { background:linear-gradient(135deg,rgba(185,230,245,.62),rgba(255,255,255,.38)); border-bottom:1px solid rgba(255,255,255,.55); }
     @keyframes store-dialog-in { from { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } to { opacity:1; transform:translate(0,0) scale(1); } }
     @keyframes store-dialog-out { from { opacity:1; transform:translate(0,0) scale(1); } to { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } }
-    @keyframes store-backdrop-in { from { background:transparent; backdrop-filter:blur(0); } to { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); } }
-    @keyframes store-backdrop-out { from { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); } to { background:transparent; backdrop-filter:blur(0); } }
+    @keyframes store-backdrop-in { from { background:transparent; backdrop-filter:blur(0); -webkit-backdrop-filter:blur(0); } to { background:rgba(27,48,38,.12); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } }
+    @keyframes store-backdrop-out { from { background:rgba(27,48,38,.12); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); } to { background:transparent; backdrop-filter:blur(0); -webkit-backdrop-filter:blur(0); } }
     #product-dialog.store-dialog-opening[open] { animation:store-dialog-in 400ms cubic-bezier(.2,.8,.2,1) both; }
     #product-dialog.store-dialog-opening[open]::backdrop { animation:store-backdrop-in 400ms ease-out both; }
     #product-dialog.store-dialog-closing[open] { animation:store-dialog-out 350ms cubic-bezier(.4,0,1,1) both; pointer-events:none; }
@@ -192,6 +192,8 @@
     .locality-error { color:#8d2b1d; font-size:13px; }
     dialog.locality-dialog,body.winter-season dialog.locality-dialog { width:min(300px,max(225px,58vw),calc(100vw - 32px)); max-height:56vh; max-height:56dvh; border:1px solid rgba(150,160,165,.55); border-radius:30px; background:rgba(246,251,253,.78); color:#101010; box-shadow:0 12px 35px rgba(0,0,0,.16); backdrop-filter:blur(20px) saturate(170%); -webkit-backdrop-filter:blur(20px) saturate(170%); }
     dialog.locality-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    #product-dialog,#ios-dialog,body.winter-season #product-dialog,body.winter-season #ios-dialog { background:rgba(244,250,253,.58); border-color:rgba(255,255,255,.8); backdrop-filter:blur(12px) saturate(150%); -webkit-backdrop-filter:blur(12px) saturate(150%); box-shadow:0 24px 70px rgba(24,50,36,.22),inset 0 1px 0 rgba(255,255,255,.85); }
+    #product-dialog::backdrop { background:rgba(27,48,38,.12); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
     dialog.ios-dialog { padding:16px; overflow-y:auto; }
     .ios-dialog > * { flex-shrink:0; }
     .ios-dialog h2 { margin:0 0 10px; font-size:18px; }
@@ -201,9 +203,9 @@
     .ios-dialog button { border:0; border-radius:10px; padding:8px 14px; background:var(--green); color:#fff; font:inherit; cursor:pointer; }
     @keyframes ios-dialog-fly-in { from { opacity:0; transform:translate(var(--ios-fly-x),var(--ios-fly-y)) scale(.08); border-radius:50%; } 72% { opacity:1; transform:translate(0) scale(1.025); border-radius:30px; } to { opacity:1; transform:translate(0) scale(1); border-radius:30px; } }
     @keyframes ios-dialog-fly-out { from { opacity:1; transform:translate(0) scale(1); border-radius:30px; } to { opacity:0; transform:translate(var(--ios-fly-x),var(--ios-fly-y)) scale(.08); border-radius:50%; } }
-    @keyframes ios-dialog-backdrop-in { from { background:rgba(27,48,38,0); } to { background:rgba(27,48,38,.22); } }
-    @keyframes ios-dialog-backdrop-out { from { background:rgba(27,48,38,.22); } to { background:rgba(27,48,38,0); } }
-    dialog.ios-dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(4px); }
+    @keyframes ios-dialog-backdrop-in { from { background:rgba(27,48,38,0); } to { background:rgba(27,48,38,.12); } }
+    @keyframes ios-dialog-backdrop-out { from { background:rgba(27,48,38,.12); } to { background:rgba(27,48,38,0); } }
+    dialog.ios-dialog::backdrop { background:rgba(27,48,38,.12); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
     dialog.ios-dialog-opening[open] { animation:ios-dialog-fly-in 480ms cubic-bezier(.2,.8,.2,1) both; }
     dialog.ios-dialog-opening[open]::backdrop { animation:ios-dialog-backdrop-in 480ms ease-out both; }
     dialog.ios-dialog-closing[open] { animation:ios-dialog-fly-out 380ms cubic-bezier(.4,0,1,1) both; pointer-events:none; }
