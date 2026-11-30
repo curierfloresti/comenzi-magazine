@@ -183,8 +183,12 @@
     .locality-error { color:#8d2b1d; font-size:13px; }
     dialog.locality-dialog,body.winter-season dialog.locality-dialog { width:min(300px,max(225px,58vw),calc(100vw - 32px)); max-height:56vh; max-height:56dvh; border:1px solid rgba(150,160,165,.55); border-radius:30px; background:rgba(246,251,253,.78); color:#101010; box-shadow:0 12px 35px rgba(0,0,0,.16); backdrop-filter:blur(20px) saturate(170%); -webkit-backdrop-filter:blur(20px) saturate(170%); }
     dialog.locality-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    dialog.ios-dialog { padding:16px; overflow-y:auto; }
+    .ios-dialog > * { flex-shrink:0; }
     .ios-dialog h2 { margin:0 0 10px; font-size:18px; }
-    .ios-dialog p { margin:0 0 16px; font-size:14px; line-height:1.5; }
+    .ios-dialog ol { display:grid; gap:10px; margin:0 0 16px; padding-left:20px; font-size:14px; line-height:1.4; }
+    .ios-dialog li img { display:block; max-width:100%; height:auto; margin-top:4px; border-radius:8px; }
+    .ios-dialog .ios-share,.ios-dialog .ios-more { width:60px; }
     .ios-dialog button { border:0; border-radius:10px; padding:8px 14px; background:var(--green); color:#fff; font:inherit; cursor:pointer; }
     .locality-list { overflow-y:auto; overscroll-behavior:contain; padding:6px 0; }
     .locality-option { width:100%; min-height:36px; display:flex; align-items:center; gap:8px; padding:7px 14px; border:0; background:transparent; color:#101010; font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:left; cursor:pointer; }
@@ -197,7 +201,7 @@
 <body>
   <div class="winter-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
   <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><div class="app-downloads"><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă APK pentru Android</a><button class="ios-download" id="ios-download" type="button" aria-haspopup="dialog">iOS<img src="./assets/ios-icon.jpeg" alt=""></button></div></header>
-  <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><p>Instrucțiunile vor fi adăugate în curând.</p><form method="dialog"><button type="submit">Închide</button></form></dialog>
+  <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><ol><li>Apasă pe butonul de partajare:<img class="ios-share" src="./assets/ios-share.jpeg" alt="Butonul de partajare"></li><li>Apoi apasă „Afișați mai multe”:<img class="ios-more" src="./assets/ios-more.jpeg" alt="Afișați mai multe"></li><li>Alege „Adăugați la ecranul principal”:<img src="./assets/ios-add-home.jpeg" alt="Adăugați la ecranul principal"></li></ol><form method="dialog"><button type="submit">Închide</button></form></dialog>
   <main>
     <section class="intro">
       <img class="hero-image" src="assets/curier-din-oras-floresti.webp?v=202611261932" alt="Curier livrând rapid în Florești">
