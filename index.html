@@ -67,9 +67,13 @@
     body.dialog-open { overflow:hidden; }
     .top { position:sticky; top:0; z-index:20; min-height:64px; display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center; text-align:center; padding:10px max(16px,calc((100% - 1080px)/2)); border-bottom:1px solid rgba(255,255,255,.72); background:rgba(247,250,247,.72); backdrop-filter:blur(24px) saturate(180%); -webkit-backdrop-filter:blur(24px) saturate(180%); font-size:clamp(15px,4vw,20px); font-weight:800; letter-spacing:-.03em; box-shadow:0 1px 18px rgba(38,71,54,.04); }
     .top span { color:var(--green); }
-    .app-download { align-self:flex-start; display:inline-flex; align-items:center; justify-content:center; gap:8px; color:var(--green); font-size:12px; font-weight:700; letter-spacing:normal; text-decoration:none; }
-    .app-download img { width:93px; height:36px; border-radius:5px; object-fit:contain; }
-    .app-download:focus-visible { outline:2px solid var(--green); outline-offset:3px; border-radius:5px; }
+    .app-downloads { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .app-download,.ios-download { display:inline-flex; align-items:center; gap:8px; color:var(--green); font-size:12px; font-weight:700; letter-spacing:normal; text-decoration:none; }
+    .app-download { min-width:0; text-align:left; }
+    .app-download img { flex:none; width:93px; height:36px; border-radius:5px; object-fit:contain; }
+    .ios-download { flex:none; border:0; padding:0; background:transparent; font-family:inherit; cursor:pointer; }
+    .ios-download img { width:36px; height:36px; border-radius:8px; }
+    .app-download:focus-visible,.ios-download:focus-visible { outline:2px solid var(--green); outline-offset:3px; border-radius:5px; }
     main { width:min(920px,calc(100% - 28px)); margin:38px auto 8px; }
     .intro { max-width:660px; margin:0 0 26px; }
     .hero-image { width:100%; height:auto; object-fit:contain; display:block; border:1px solid rgba(255,255,255,.82); border-radius:26px; box-shadow:0 18px 45px rgba(39,70,52,.14); margin-bottom:18px; }
@@ -179,6 +183,9 @@
     .locality-error { color:#8d2b1d; font-size:13px; }
     dialog.locality-dialog,body.winter-season dialog.locality-dialog { width:min(300px,max(225px,58vw),calc(100vw - 32px)); max-height:56vh; max-height:56dvh; border:1px solid rgba(150,160,165,.55); border-radius:30px; background:rgba(246,251,253,.78); color:#101010; box-shadow:0 12px 35px rgba(0,0,0,.16); backdrop-filter:blur(20px) saturate(170%); -webkit-backdrop-filter:blur(20px) saturate(170%); }
     dialog.locality-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
+    .ios-dialog h2 { margin:0 0 10px; font-size:18px; }
+    .ios-dialog p { margin:0 0 16px; font-size:14px; line-height:1.5; }
+    .ios-dialog button { border:0; border-radius:10px; padding:8px 14px; background:var(--green); color:#fff; font:inherit; cursor:pointer; }
     .locality-list { overflow-y:auto; overscroll-behavior:contain; padding:6px 0; }
     .locality-option { width:100%; min-height:36px; display:flex; align-items:center; gap:8px; padding:7px 14px; border:0; background:transparent; color:#101010; font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:left; cursor:pointer; }
     .locality-option:focus-visible { outline:2px solid var(--green); outline-offset:-2px; }
@@ -189,7 +196,8 @@
 </head>
 <body>
   <div class="winter-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
-  <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă APK pentru Android</a></header>
+  <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><div class="app-downloads"><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă APK pentru Android</a><button class="ios-download" id="ios-download" type="button" aria-haspopup="dialog">iOS<img src="./assets/ios-icon.jpeg" alt=""></button></div></header>
+  <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><p>Instrucțiunile vor fi adăugate în curând.</p><form method="dialog"><button type="submit">Închide</button></form></dialog>
   <main>
     <section class="intro">
       <img class="hero-image" src="assets/curier-din-oras-floresti.webp?v=202611261932" alt="Curier livrând rapid în Florești">
@@ -231,6 +239,9 @@
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
   <script>
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
+    const iosDialog=document.getElementById('ios-dialog');
+    document.getElementById('ios-download').addEventListener('click',()=>iosDialog.showModal());
+    iosDialog.addEventListener('click',event=>{if(event.target===iosDialog)iosDialog.close();});
     const phoneContact=document.getElementById('phone-contact');
     const chisinauTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     function updatePhoneContactVisibility(){const timeParts=chisinauTime.formatToParts(new Date()),hour=Number(timeParts.find(part=>part.type==='hour').value),minute=Number(timeParts.find(part=>part.type==='minute').value),minutesSinceMidnight=hour*60+minute;phoneContact.hidden=minutesSinceMidnight<9*60||minutesSinceMidnight>=22*60;}
