@@ -191,15 +191,19 @@
     .ios-dialog .ios-share,.ios-dialog .ios-more { width:60px; }
     .ios-dialog button { border:0; border-radius:10px; padding:8px 14px; background:var(--green); color:#fff; font:inherit; cursor:pointer; }
     @keyframes ios-dialog-fly-in { from { opacity:0; transform:translate(var(--ios-fly-x),var(--ios-fly-y)) scale(.08); border-radius:50%; } 72% { opacity:1; transform:translate(0) scale(1.025); border-radius:30px; } to { opacity:1; transform:translate(0) scale(1); border-radius:30px; } }
+    @keyframes ios-dialog-fly-out { from { opacity:1; transform:translate(0) scale(1); border-radius:30px; } to { opacity:0; transform:translate(var(--ios-fly-x),var(--ios-fly-y)) scale(.08); border-radius:50%; } }
     @keyframes ios-dialog-backdrop-in { from { background:rgba(27,48,38,0); } to { background:rgba(27,48,38,.22); } }
+    @keyframes ios-dialog-backdrop-out { from { background:rgba(27,48,38,.22); } to { background:rgba(27,48,38,0); } }
     dialog.ios-dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(4px); }
     dialog.ios-dialog-opening[open] { animation:ios-dialog-fly-in 480ms cubic-bezier(.2,.8,.2,1) both; }
     dialog.ios-dialog-opening[open]::backdrop { animation:ios-dialog-backdrop-in 480ms ease-out both; }
+    dialog.ios-dialog-closing[open] { animation:ios-dialog-fly-out 380ms cubic-bezier(.4,0,1,1) both; pointer-events:none; }
+    dialog.ios-dialog-closing[open]::backdrop { animation:ios-dialog-backdrop-out 380ms ease-in both; }
     .locality-list { overflow-y:auto; overscroll-behavior:contain; padding:6px 0; }
     .locality-option { width:100%; min-height:36px; display:flex; align-items:center; gap:8px; padding:7px 14px; border:0; background:transparent; color:#101010; font:500 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:left; cursor:pointer; }
     .locality-option:focus-visible { outline:2px solid var(--green); outline-offset:-2px; }
     .locality-check { width:16px; flex:none; text-align:center; font-weight:800; }
-    @media(prefers-reduced-motion:reduce){.winter-snow span,.winter-store-snow span{animation:none;opacity:.65;top:20%;}.ios-dialog-opening[open],.ios-dialog-opening[open]::backdrop{animation:none;}}
+    @media(prefers-reduced-motion:reduce){.winter-snow span,.winter-store-snow span{animation:none;opacity:.65;top:20%;}.ios-dialog-opening[open],.ios-dialog-opening[open]::backdrop,.ios-dialog-closing[open],.ios-dialog-closing[open]::backdrop{animation:none;}}
     @media(max-width:650px){main{margin-top:28px}.stores{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:17px}.hero-image{border-radius:20px}}@media(max-width:460px){.fields{grid-template-columns:1fr}.wide,.delivery-price{grid-column:auto}.store-card{min-height:138px}.amore-category{min-height:86px;padding:10px}.amore-selection-total{padding:9px;font-size:13px}}
   </style>
 </head>
@@ -253,14 +257,33 @@
     iosDownloadButton.addEventListener('click',()=>{
       iosDialog.classList.remove('ios-dialog-opening');
       iosDialog.showModal();
+      document.body.classList.add('dialog-open');
       const dialogBounds=iosDialog.getBoundingClientRect(),buttonBounds=iosDownloadButton.getBoundingClientRect();
       iosDialog.style.setProperty('--ios-fly-x',`${buttonBounds.left+buttonBounds.width/2-dialogBounds.left-dialogBounds.width/2}px`);
       iosDialog.style.setProperty('--ios-fly-y',`${buttonBounds.top+buttonBounds.height/2-dialogBounds.top-dialogBounds.height/2}px`);
       void iosDialog.offsetWidth;
       iosDialog.classList.add('ios-dialog-opening');
     });
-    iosDialog.addEventListener('click',event=>{if(event.target===iosDialog)iosDialog.close();});
-    iosDialog.addEventListener('close',()=>iosDialog.classList.remove('ios-dialog-opening'));
+    iosDialog.addEventListener('click',event=>{if(event.target===iosDialog)closeIosDialog();});
+    iosDialog.addEventListener('close',()=>{
+      iosDialog.classList.remove('ios-dialog-opening','ios-dialog-closing');
+      document.body.classList.remove('dialog-open');
+    });
+    iosDialog.addEventListener('cancel',event=>{
+      event.preventDefault();
+      closeIosDialog();
+    });
+    function closeIosDialog(){
+      if(!iosDialog.open||iosDialog.classList.contains('ios-dialog-closing'))return;
+      iosDialog.classList.remove('ios-dialog-opening');
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){iosDialog.close();return;}
+      iosDialog.classList.add('ios-dialog-closing');
+      iosDialog.addEventListener('animationend',()=>iosDialog.close(),{once:true});
+    }
+    iosDialog.querySelector('form[method="dialog"]').addEventListener('submit',event=>{
+      event.preventDefault();
+      closeIosDialog();
+    });
     const phoneContact=document.getElementById('phone-contact');
     const chisinauTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     function updatePhoneContactVisibility(){const timeParts=chisinauTime.formatToParts(new Date()),hour=Number(timeParts.find(part=>part.type==='hour').value),minute=Number(timeParts.find(part=>part.type==='minute').value),minutesSinceMidnight=hour*60+minute;phoneContact.hidden=minutesSinceMidnight<9*60||minutesSinceMidnight>=22*60;}
