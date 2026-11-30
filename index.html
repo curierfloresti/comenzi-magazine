@@ -195,6 +195,7 @@
     #product-dialog,#ios-dialog,body.winter-season #product-dialog,body.winter-season #ios-dialog { background:rgba(244,250,253,.58); backdrop-filter:blur(12px) saturate(150%); -webkit-backdrop-filter:blur(12px) saturate(150%); box-shadow:0 24px 70px rgba(24,50,36,.22); }
     #product-dialog::backdrop { background:rgba(27,48,38,.12); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
     dialog.ios-dialog { padding:16px; overflow-y:auto; }
+    #ios-dialog { position:fixed; inset:auto; top:var(--ios-dialog-top,8px); right:var(--ios-dialog-right,8px); margin:0; max-height:min(56vh,var(--ios-available-height,56vh)); max-height:min(56dvh,var(--ios-available-height,56dvh)); }
     .ios-dialog > * { flex-shrink:0; }
     .ios-dialog h2 { margin:0 0 10px; font-size:18px; }
     .ios-dialog ol { display:grid; gap:10px; margin:0 0 16px; padding-left:20px; font-size:14px; line-height:1.4; }
@@ -266,13 +267,29 @@
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
     const iosDialog=document.getElementById('ios-dialog');
     const iosDownloadButton=document.getElementById('ios-download');
+    function positionIosDialog(){
+      if(!iosDialog.open)return;
+      const buttonBounds=iosDownloadButton.getBoundingClientRect(),viewport=window.visualViewport;
+      const viewportTop=viewport?viewport.offsetTop:0,viewportHeight=viewport?viewport.height:window.innerHeight;
+      const viewportRight=viewport?viewport.offsetLeft+viewport.width:window.innerWidth;
+      const top=Math.max(viewportTop+8,Math.min(buttonBounds.bottom+8,viewportTop+viewportHeight-80));
+      iosDialog.style.setProperty('--ios-dialog-top',`${top}px`);
+      iosDialog.style.setProperty('--ios-dialog-right',`${Math.max(window.innerWidth-viewportRight+8,window.innerWidth-buttonBounds.right)}px`);
+      iosDialog.style.setProperty('--ios-available-height',`${Math.max(0,viewportTop+viewportHeight-top-8)}px`);
+    }
+    function updateIosDialogOrigin(){
+      const dialogBounds=iosDialog.getBoundingClientRect(),buttonBounds=iosDownloadButton.getBoundingClientRect();
+      iosDialog.style.setProperty('--ios-fly-x',`${buttonBounds.left+buttonBounds.width/2-dialogBounds.left-dialogBounds.width/2}px`);
+      iosDialog.style.setProperty('--ios-fly-y',`${buttonBounds.top+buttonBounds.height/2-dialogBounds.top-dialogBounds.height/2}px`);
+    }
+    window.addEventListener('resize',positionIosDialog);
+    if(window.visualViewport){window.visualViewport.addEventListener('resize',positionIosDialog);window.visualViewport.addEventListener('scroll',positionIosDialog);}
     iosDownloadButton.addEventListener('click',()=>{
       iosDialog.classList.remove('ios-dialog-opening');
       iosDialog.showModal();
       document.body.classList.add('dialog-open');
-      const dialogBounds=iosDialog.getBoundingClientRect(),buttonBounds=iosDownloadButton.getBoundingClientRect();
-      iosDialog.style.setProperty('--ios-fly-x',`${buttonBounds.left+buttonBounds.width/2-dialogBounds.left-dialogBounds.width/2}px`);
-      iosDialog.style.setProperty('--ios-fly-y',`${buttonBounds.top+buttonBounds.height/2-dialogBounds.top-dialogBounds.height/2}px`);
+      positionIosDialog();
+      updateIosDialogOrigin();
       void iosDialog.offsetWidth;
       iosDialog.classList.add('ios-dialog-opening');
     });
@@ -289,6 +306,7 @@
       if(!iosDialog.open||iosDialog.classList.contains('ios-dialog-closing'))return;
       iosDialog.classList.remove('ios-dialog-opening');
       if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){iosDialog.close();return;}
+      updateIosDialogOrigin();
       iosDialog.classList.add('ios-dialog-closing');
       iosDialog.addEventListener('animationend',()=>iosDialog.close(),{once:true});
     }
