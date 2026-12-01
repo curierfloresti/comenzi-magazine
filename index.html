@@ -113,6 +113,8 @@
     .amore-menu-heading small { color:var(--muted); }
     .amore-product { overflow:hidden; border:1px solid rgba(188,205,195,.55); border-radius:14px; background:rgba(255,255,255,.75); }
     .amore-product img { display:block; width:100%; aspect-ratio:1.7; object-fit:cover; }
+    .amore-product img[role="button"] { cursor:zoom-in; }
+    .amore-product img[role="button"]:focus-visible { outline:3px solid var(--green); outline-offset:-3px; }
     .amore-product img.panda-product-image { aspect-ratio:1.8; object-fit:contain; background:#fff; }
     .amore-product img.casa-product-image { aspect-ratio:1.7; object-fit:cover; background:#fff; }
     .amore-product-info { display:grid; gap:7px; padding:10px; }
@@ -139,6 +141,10 @@
     .back-to-stores { width:46px; height:46px; display:grid; place-items:center; margin-right:auto; padding:0; border:1px solid #b0c0b6; border-radius:50%; background:#fff; color:var(--ink); font:inherit; font-size:26px; cursor:pointer; }
     dialog { background:rgba(247,250,247,.66); backdrop-filter:blur(24px) saturate(180%); -webkit-backdrop-filter:blur(24px) saturate(180%); box-shadow:0 30px 100px rgba(24,50,36,.24); }
     dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); }
+    .image-preview { width:min(760px,calc(100% - 28px)); max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px); padding:14px; background:#fff; }
+    .image-preview[open] { align-items:center; gap:10px; }
+    .image-preview img { display:block; max-width:100%; max-height:calc(100vh - 110px); max-height:calc(100dvh - 110px); width:auto; height:auto; object-fit:contain; }
+    .image-preview-close { align-self:flex-end; border:0; border-radius:12px; background:var(--green); color:#fff; padding:10px 16px; font:inherit; font-weight:750; cursor:pointer; }
     .store-dialog-banner { background:linear-gradient(135deg,rgba(185,230,245,.62),rgba(255,255,255,.38)); border-bottom:1px solid rgba(255,255,255,.55); }
     @keyframes store-dialog-in { from { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } to { opacity:1; transform:translate(0,0) scale(1); } }
     @keyframes store-dialog-out { from { opacity:1; transform:translate(0,0) scale(1); } to { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } }
@@ -263,6 +269,7 @@
   </main>
   <footer>Livrările se efectuează zilnic între 09:00 și 22:00.<br>Comanda este confirmată după ce primești un răspuns de la curier.</footer>
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
+  <dialog class="image-preview" id="image-preview" aria-label="Imagine produs"><button class="image-preview-close" type="button" autofocus>Închide</button><img id="image-preview-content" alt=""></dialog>
   <script>
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
     const iosDialog=document.getElementById('ios-dialog');
@@ -980,7 +987,7 @@
     const activeCatalogCategories=()=>activeStore==='Casa perfectă și curată'?CASA_CATEGORIES:activeStore==='Panda'?PANDA_CATEGORIES:activeStore==='Bravo'?BRAVO_CATEGORIES:AMORE_CATEGORIES;
     const formatPrice=price=>`${new Intl.NumberFormat('ro-MD',{minimumFractionDigits:Number.isInteger(price)?0:2,maximumFractionDigits:2}).format(price)} MDL`;
     function catalogImageUrl(source){return /\.(?:png|jpe?g)$/i.test(source)?source.replace(/\.(?:png|jpe?g)$/i,'-optimized.webp'):source;}
-    function setCatalogImage(image,source,index){image.decoding='async';image.loading=index<2?'eager':'lazy';if(index===0)image.fetchPriority='high';const optimized=catalogImageUrl(source);if(optimized!==source)image.onerror=()=>{image.onerror=null;image.src=source;};image.src=optimized;}
+    function setCatalogImage(image,source,index){image.decoding='async';image.loading=index<2?'eager':'lazy';image.setAttribute('role','button');image.tabIndex=0;image.setAttribute('aria-label',`Mărește imaginea: ${image.alt}`);if(index===0)image.fetchPriority='high';const optimized=catalogImageUrl(source);if(optimized!==source)image.onerror=()=>{image.onerror=null;image.src=source;};image.src=optimized;}
     const productTotal=(product,quantity)=>quantity>=product.bulkQuantity?product.bulkPrice*quantity:product.price*quantity;
     function parseAmount(value){const amount=Number(value.replace(/[\s\u00a0\u202f]/g,'').replace(',','.'));return Number.isFinite(amount)?Math.round(amount*100):null;}
     function getProductSubtotal(items){
@@ -1052,6 +1059,12 @@
     }
     function updateAmoreTotal(){let count=0,total=0;for(const[productId,quantity]of amoreDraft){const product=activeCatalogProducts()[productId-1];count+=quantity;total+=productTotal(product,quantity);}amoreSelectionTotal.textContent=count?`${count} produse · Total: ${formatPrice(total)}`:'Alege produse pentru a vedea totalul.';}
     function renderAmoreCatalog(){renderAmoreCategories();renderAmoreProducts();}
+    const imagePreview=document.getElementById('image-preview'),imagePreviewContent=document.getElementById('image-preview-content');
+    function openImagePreview(image){if(!image.complete||!image.naturalWidth)return;imagePreviewContent.src=image.currentSrc;imagePreviewContent.alt=image.alt;imagePreview.setAttribute('aria-label',`Imagine: ${image.alt}`);imagePreview.showModal();}
+    amoreProducts.addEventListener('click',event=>{if(event.target.matches('img[role="button"]'))openImagePreview(event.target);});
+    amoreProducts.addEventListener('keydown',event=>{if(event.target.matches('img[role="button"]')&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openImagePreview(event.target);}});
+    imagePreview.querySelector('.image-preview-close').addEventListener('click',()=>imagePreview.close());
+    imagePreview.addEventListener('click',event=>{if(event.target===imagePreview)imagePreview.close();});
     amoreCategories.addEventListener('click',event=>{const category=event.target.closest('[data-category]');if(!category)return;activeAmoreCategory=category.dataset.category;renderAmoreCatalog();});
     amoreProducts.addEventListener('change',event=>{if(event.target.matches('[data-bravo-pizza]')){if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}bravoSelections.set(event.target.dataset.bravoPizza,Number(event.target.value));renderAmoreProducts();}});
     amoreProducts.addEventListener('click',event=>{const button=event.target.closest('[data-quantity-change]');if(!button)return;if(STORE_HOURS[activeStore]&&!isStoreOpen(activeStore)){refreshStoreAvailability();return;}const productId=Number(button.dataset.productId),next=(amoreDraft.get(productId)||0)+Number(button.dataset.quantityChange);if(next>0)amoreDraft.set(productId,next);else amoreDraft.delete(productId);renderAmoreProducts();});
