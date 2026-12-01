@@ -2,7 +2,7 @@ const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
 const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Samurai Sushi', 'Davidan', 'Casa perfectă și curată'];
 const DELIVERY_FEES = {
-  'Florești':50,'Vărvăreuca':55,'Bubulești':75,'Alexeevca':85,'Gura Camencii':85,'Mărculești':95,'Lunga':105,'Gura Căinarului':115,'Cenușa':125,'Roșietici':125,'Ghindești':135,'Prajila':135,'Răduleni Vechi':135,'Rogojeni':135,'Sevirova':145,'Cașunca':165,'Vadeni':155,'Putinești':175,'Ciripcău':185,'Trifănești':185,'Ciutulești':195,'Nicolaevca':205,'Izvoare':225,'Domulgeni':245,'Temeleuți':325,'Ștefănești':345,
+  'Florești':50,'Vărvăreuca':55,'Bobulești':75,'Alexeevca':85,'Gura Camencii':85,'Mărculești':95,'Lunga':105,'Gura Căinarului':115,'Cenușa':125,'Roșietici':125,'Ghindești':135,'Prajila':135,'Răduleni Vechi':135,'Rogojeni':135,'Sevirova':145,'Cașunca':165,'Vadeni':155,'Putinești':175,'Ciripcău':185,'Trifănești':185,'Ciutulești':195,'Nicolaevca':205,'Izvoare':225,'Domulgeni':245,'Temeleuți':325,'Ștefănești':345,
 };
 function parseAmount(value) {
   const amount = Number(value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
