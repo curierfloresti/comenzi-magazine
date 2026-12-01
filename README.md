@@ -60,7 +60,7 @@ Pagina are titlu, descriere, adresă canonică și date structurate pentru servi
 
 Fișierul `robots.txt` din acest repository este publicat sub `/comenzi-magazine/`; Google caută regulile robots la rădăcina domeniului, `/robots.txt`. Prin urmare, trimite sitemapul direct în Search Console. Indexarea și poziția în rezultate sunt decise de Google și nu pot fi garantate.
 
-Imaginile din cataloage folosesc variante WebP `*-optimized.webp`, redimensionate pentru afișare pe telefon; imaginile originale rămân păstrate. Când se adaugă o fotografie JPG sau PNG la catalog, creează și varianta WebP cu același nume de bază plus `-optimized` în directorul ei. Pagina revine la original dacă varianta optimizată lipsește.
+Logo-urile magazinelor și imaginile din cataloage folosesc variante WebP `*-optimized.webp`, redimensionate pentru afișare pe telefon; imaginile originale rămân păstrate. Dacă un logo nu se încarcă în varianta WebP, pagina încearcă imaginea originală și ascunde imaginea numai dacă eșuează și aceasta. Service worker-ul păstrează în cache logo-urile WebP după primul răspuns reușit pe care îl interceptează. Pentru fiecare fotografie JPG sau PNG adăugată la catalog, creează varianta WebP cu același nume de bază plus `-optimized` în directorul ei; catalogul revine la original dacă varianta optimizată lipsește sau nu se încarcă.
 
 ## Administrarea stării comenzilor
 
