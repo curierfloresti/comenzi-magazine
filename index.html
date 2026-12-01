@@ -1173,6 +1173,7 @@
         notice.className='notice success';
         notice.textContent='Comanda a fost trimisă cu succes. Te vom contacta pentru confirmare.';
         notice.style.display='block';
+        requestAnimationFrame(()=>notice.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}));
         successNoticeTimeout=setTimeout(()=>{
           notice.style.display='none';
           notice.textContent='';
