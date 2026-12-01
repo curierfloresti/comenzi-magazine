@@ -66,6 +66,12 @@
     body { margin:0; min-height:100vh; color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif; background:radial-gradient(circle at 12% 8%,rgba(164,211,184,.62),transparent 28%),radial-gradient(circle at 92% 18%,rgba(210,229,196,.72),transparent 30%),radial-gradient(circle at 70% 92%,rgba(176,211,198,.48),transparent 32%),#edf2ed; background-attachment:fixed; }
     body.dialog-open { overflow:hidden; }
     .top { position:sticky; top:0; z-index:20; min-height:64px; display:flex; flex-direction:column; gap:5px; align-items:center; justify-content:center; text-align:center; padding:10px max(16px,calc((100% - 1080px)/2)); border-bottom:1px solid rgba(255,255,255,.72); background:rgba(247,250,247,.72); backdrop-filter:blur(24px) saturate(180%); -webkit-backdrop-filter:blur(24px) saturate(180%); font-size:clamp(15px,4vw,20px); font-weight:800; letter-spacing:-.03em; box-shadow:0 1px 18px rgba(38,71,54,.04); }
+    .pull-refresh { position:fixed; z-index:100; top:calc(env(safe-area-inset-top,0px) + 10px); left:50%; display:flex; align-items:center; gap:9px; padding:11px 16px; border:1px solid rgba(255,255,255,.62); border-radius:999px; background:rgba(247,250,250,.72); backdrop-filter:blur(18px) saturate(170%); -webkit-backdrop-filter:blur(18px) saturate(170%); box-shadow:0 8px 24px rgba(28,55,43,.14),inset 0 1px 0 rgba(255,255,255,.72); color:var(--ink); font-size:14px; font-weight:750; white-space:nowrap; opacity:0; pointer-events:none; transform:translate(-50%,calc(-100% - 12px)); transition:opacity .16s ease,transform .16s ease; }
+    .pull-refresh.visible { opacity:1; transform:translate(-50%,calc(-100% + var(--pull-distance,0px))); }
+    .pull-refresh-spinner { width:16px; height:16px; flex:none; border:2px solid rgba(21,49,40,.22); border-top-color:var(--green); border-radius:50%; }
+    .pull-refresh.refreshing .pull-refresh-spinner { animation:pull-refresh-spin .7s linear infinite; }
+    @keyframes pull-refresh-spin { to { transform:rotate(360deg); } }
+    @media(prefers-reduced-motion:reduce){.pull-refresh,.pull-refresh-spinner{transition:none;animation:none!important;}}
     .top span { color:var(--green); }
     .app-downloads { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .app-download,.ios-download { display:inline-flex; align-items:center; gap:8px; color:var(--green); font-size:12px; font-weight:700; letter-spacing:normal; text-decoration:none; }
@@ -241,6 +247,7 @@
   </style>
 </head>
 <body>
+  <div class="pull-refresh" id="pull-refresh" role="status" aria-live="polite"><span class="pull-refresh-spinner" aria-hidden="true"></span><span id="pull-refresh-label">Trage pentru reîmprospătare</span></div>
   <div class="winter-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
   <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><div class="app-downloads"><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă pentru Android</a><button class="ios-download" id="ios-download" type="button" aria-haspopup="dialog">iOS<img src="./assets/ios-icon.jpeg" alt=""></button></div></header>
   <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><ol><li>Apasă pe butonul de partajare:<img class="ios-share" src="./assets/ios-share.jpeg" alt="Butonul de partajare"></li><li>Apoi apasă „Afișați mai multe”:<img class="ios-more" src="./assets/ios-more.jpeg" alt="Afișați mai multe"></li><li>Alege „Adăugați la ecranul principal”:<img src="./assets/ios-add-home.jpeg" alt="Adăugați la ecranul principal"></li></ol><form method="dialog"><button type="submit">Închide</button></form></dialog>
@@ -286,6 +293,44 @@
   <dialog class="image-preview" id="image-preview" aria-label="Imagine produs"><button class="image-preview-close" type="button" autofocus>Închide</button><img id="image-preview-content" alt=""></dialog>
   <script>
     const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/';
+    const pullRefreshIndicator=document.getElementById('pull-refresh'),pullRefreshLabel=document.getElementById('pull-refresh-label'),pullRefreshThreshold=78;
+    let pullRefreshStart=null,pullRefreshDistance=0,pullRefreshInProgress=false;
+    function resetPullRefresh(){
+      pullRefreshStart=null;pullRefreshDistance=0;
+      if(!pullRefreshInProgress){pullRefreshIndicator.classList.remove('visible','ready');pullRefreshIndicator.style.removeProperty('--pull-distance');}
+    }
+    window.addEventListener('touchstart',event=>{
+      if(pullRefreshInProgress||event.touches.length!==1||window.scrollY>0||document.querySelector('dialog[open]')){resetPullRefresh();return;}
+      const target=event.target;
+      if(target instanceof Element&&target.closest('input,textarea,select,button,a,[contenteditable="true"]')){resetPullRefresh();return;}
+      const touch=event.touches[0];
+      pullRefreshStart={x:touch.clientX,y:touch.clientY};
+    },{passive:true});
+    window.addEventListener('touchmove',event=>{
+      if(!pullRefreshStart||event.touches.length!==1)return;
+      const touch=event.touches[0],deltaY=touch.clientY-pullRefreshStart.y,deltaX=touch.clientX-pullRefreshStart.x;
+      if(window.scrollY>0||deltaY<0||Math.abs(deltaX)>Math.max(24,deltaY*.6)){resetPullRefresh();return;}
+      if(deltaY<8)return;
+      event.preventDefault();
+      pullRefreshDistance=deltaY;
+      pullRefreshIndicator.style.setProperty('--pull-distance',`${Math.min(deltaY*.72,64)}px`);
+      pullRefreshIndicator.classList.add('visible');
+      const ready=deltaY>=pullRefreshThreshold;
+      pullRefreshIndicator.classList.toggle('ready',ready);
+      pullRefreshLabel.textContent=ready?'Eliberează pentru reîmprospătare':'Trage pentru reîmprospătare';
+    },{passive:false});
+    window.addEventListener('touchend',()=>{
+      if(!pullRefreshStart)return;
+      if(pullRefreshDistance>=pullRefreshThreshold){
+        pullRefreshInProgress=true;
+        pullRefreshIndicator.classList.add('visible','refreshing');
+        pullRefreshLabel.textContent='Se reîncarcă pagina…';
+        window.setTimeout(()=>window.location.reload(),80);
+        return;
+      }
+      resetPullRefresh();
+    },{passive:true});
+    window.addEventListener('touchcancel',resetPullRefresh,{passive:true});
     const iosDialog=document.getElementById('ios-dialog');
     const iosDownloadButton=document.getElementById('ios-download');
     function positionIosDialog(){
