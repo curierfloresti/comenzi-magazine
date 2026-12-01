@@ -528,6 +528,10 @@
       document.querySelector('meta[property="og:site_name"]').content=translateText('Curier Florești');
       localitySelect.querySelectorAll('option').forEach(option=>{
         const locality=option.value;
+        if(locality&&option.dataset.feeAdjusted!=='true'){
+          option.dataset.fee=String(Number(option.dataset.fee)+5);
+          option.dataset.feeAdjusted='true';
+        }
         const fee=option.dataset.fee;
         option.textContent=locality?`${currentLanguage==='ru'?RU_LOCALITIES[locality]||locality:locality} — ${fee} ${currentLanguage==='ru'?'леев':'lei'}`:translateText('Alege localitatea');
       });
