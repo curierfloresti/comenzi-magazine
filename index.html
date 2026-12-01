@@ -564,15 +564,8 @@
       const currency=currentLanguage==='ru'?russianPlural(price,'лей','лея','леев'):'MDL';
       return `${new Intl.NumberFormat(currentLanguage==='ru'?'ru-MD':'ro-MD',{minimumFractionDigits:Number.isInteger(price)?0:2,maximumFractionDigits:2}).format(price)} ${currency}`;
     };
-    function translateProductName(name){
-      if(currentLanguage!=='ru')return name;
-      const translated=Object.entries(RU_PRODUCT_TERMS).sort((a,b)=>b[0].length-a[0].length).reduce((result,[source,target])=>result.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${source.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?=$|[^\\p{L}\\p{N}])`,'giu'),(match,prefix)=>{const firstLetter=match[prefix.length];return `${prefix}${firstLetter===firstLetter.toUpperCase()?target[0].toUpperCase()+target.slice(1):target}`;}),name);
-      return translated.replace(/(\d+(?:\+\d+)?)\s+role\b/giu,(_,quantity)=>{
-        const count=quantity.split('+').reduce((sum,part)=>sum+Number(part),0);
-        return `${quantity} ${russianPlural(count,'рулон','рулона','рулонов')}`;
-      });
-    }
-    const translateStoreName=store=>currentLanguage==='ru'?(store==='Farmacie'?'Аптека':store==='Casa perfectă și curată'?'Идеальный и чистый дом':store):store;
+    function translateProductName(name){return name;}
+    const translateStoreName=store=>store;
     const languageButtons=document.querySelectorAll('[data-language]');
     languageButtons.forEach(button=>button.addEventListener('click',()=>setLanguage(button.dataset.language)));
     const pullRefreshIndicator=document.getElementById('pull-refresh'),pullRefreshLabel=document.getElementById('pull-refresh-label'),pullRefreshThreshold=78;
