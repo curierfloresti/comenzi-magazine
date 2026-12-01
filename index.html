@@ -141,10 +141,18 @@
     .back-to-stores { width:46px; height:46px; display:grid; place-items:center; margin-right:auto; padding:0; border:1px solid #b0c0b6; border-radius:50%; background:#fff; color:var(--ink); font:inherit; font-size:26px; cursor:pointer; }
     dialog { background:rgba(247,250,247,.66); backdrop-filter:blur(24px) saturate(180%); -webkit-backdrop-filter:blur(24px) saturate(180%); box-shadow:0 30px 100px rgba(24,50,36,.24); }
     dialog::backdrop { background:rgba(27,48,38,.22); backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%); }
-    .image-preview { width:min(760px,calc(100% - 28px)); max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px); padding:14px; background:#fff; }
+    .image-preview { width:min(760px,calc(100% - 28px)); max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px); padding:14px; background:#fff; overflow:visible; }
     .image-preview[open] { align-items:center; gap:10px; }
-    .image-preview img { display:block; max-width:100%; max-height:calc(100vh - 110px); max-height:calc(100dvh - 110px); width:auto; height:auto; object-fit:contain; }
+    .image-preview img { display:block; max-width:100%; max-height:calc(100vh - 110px); max-height:calc(100dvh - 110px); width:auto; height:auto; object-fit:contain; transform-origin:top left; }
     .image-preview-close { align-self:flex-end; border:0; border-radius:12px; background:var(--green); color:#fff; padding:10px 16px; font:inherit; font-weight:750; cursor:pointer; }
+    @keyframes image-preview-background-in { from { background:transparent; box-shadow:none; } to { background:#fff; } }
+    @keyframes image-preview-background-out { from { background:#fff; } to { background:transparent; box-shadow:none; } }
+    @keyframes image-preview-controls-in { from { opacity:0; } to { opacity:1; } }
+    @keyframes image-preview-controls-out { from { opacity:1; } to { opacity:0; } }
+    .image-preview.preview-opening { animation:image-preview-background-in 350ms ease-out both; }
+    .image-preview.preview-closing { animation:image-preview-background-out 350ms ease-in both; }
+    .image-preview.preview-opening .image-preview-close { animation:image-preview-controls-in 350ms ease-out both; }
+    .image-preview.preview-closing .image-preview-close { animation:image-preview-controls-out 350ms ease-in both; pointer-events:none; }
     .store-dialog-banner { background:linear-gradient(135deg,rgba(185,230,245,.62),rgba(255,255,255,.38)); border-bottom:1px solid rgba(255,255,255,.55); }
     @keyframes store-dialog-in { from { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } to { opacity:1; transform:translate(0,0) scale(1); } }
     @keyframes store-dialog-out { from { opacity:1; transform:translate(0,0) scale(1); } to { opacity:0; transform:translate(var(--store-fly-x),var(--store-fly-y)) scale(var(--store-scale-x),var(--store-scale-y)); } }
@@ -1060,11 +1068,40 @@
     function updateAmoreTotal(){let count=0,total=0;for(const[productId,quantity]of amoreDraft){const product=activeCatalogProducts()[productId-1];count+=quantity;total+=productTotal(product,quantity);}amoreSelectionTotal.textContent=count?`${count} produse · Total: ${formatPrice(total)}`:'Alege produse pentru a vedea totalul.';}
     function renderAmoreCatalog(){renderAmoreCategories();renderAmoreProducts();}
     const imagePreview=document.getElementById('image-preview'),imagePreviewContent=document.getElementById('image-preview-content');
-    function openImagePreview(image){if(!image.complete||!image.naturalWidth)return;imagePreviewContent.src=image.currentSrc;imagePreviewContent.alt=image.alt;imagePreview.setAttribute('aria-label',`Imagine: ${image.alt}`);imagePreview.showModal();}
+    let previewSource,previewAnimation,previewCloseTimeout,previewClosing=false;
+    function previewTransform(from,to){return `translate(${to.left-from.left}px,${to.top-from.top}px) scale(${to.width/from.width},${to.height/from.height})`;}
+    function openImagePreview(image){
+      if(!image.complete||!image.naturalWidth||imagePreview.open)return;
+      previewSource=image;
+      imagePreviewContent.src=image.currentSrc;
+      imagePreviewContent.width=image.naturalWidth;imagePreviewContent.height=image.naturalHeight;
+      imagePreviewContent.alt=image.alt;imagePreview.setAttribute('aria-label',`Imagine: ${image.alt}`);
+      imagePreview.showModal();
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const sourceBounds=image.getBoundingClientRect(),previewBounds=imagePreviewContent.getBoundingClientRect();
+      if(!sourceBounds.width||!sourceBounds.height||!previewBounds.width||!previewBounds.height)return;
+      imagePreview.classList.add('preview-opening');
+      previewAnimation=imagePreviewContent.animate([{transform:previewTransform(previewBounds,sourceBounds)},{transform:'none'}],{duration:350,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+    function closeImagePreview(){
+      if(!imagePreview.open||previewClosing)return;
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||!previewSource?.isConnected){imagePreview.close();return;}
+      const currentBounds=imagePreviewContent.getBoundingClientRect();
+      if(previewAnimation)previewAnimation.cancel();
+      const previewBounds=imagePreviewContent.getBoundingClientRect(),sourceBounds=previewSource.getBoundingClientRect();
+      if(!previewBounds.width||!previewBounds.height||!sourceBounds.width||!sourceBounds.height){imagePreview.close();return;}
+      previewClosing=true;
+      imagePreview.classList.remove('preview-opening');imagePreview.classList.add('preview-closing');
+      previewAnimation=imagePreviewContent.animate([{transform:previewTransform(previewBounds,currentBounds)},{transform:previewTransform(previewBounds,sourceBounds)}],{duration:350,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
+      previewAnimation.onfinish=()=>imagePreview.close();
+      previewCloseTimeout=setTimeout(()=>{if(imagePreview.open)imagePreview.close();},500);
+    }
     amoreProducts.addEventListener('click',event=>{if(event.target.matches('img[role="button"]'))openImagePreview(event.target);});
     amoreProducts.addEventListener('keydown',event=>{if(event.target.matches('img[role="button"]')&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openImagePreview(event.target);}});
-    imagePreview.querySelector('.image-preview-close').addEventListener('click',()=>imagePreview.close());
-    imagePreview.addEventListener('click',event=>{if(event.target===imagePreview)imagePreview.close();});
+    imagePreview.querySelector('.image-preview-close').addEventListener('click',closeImagePreview);
+    imagePreview.addEventListener('click',event=>{if(event.target===imagePreview)closeImagePreview();});
+    imagePreview.addEventListener('cancel',event=>{event.preventDefault();closeImagePreview();});
+    imagePreview.addEventListener('close',()=>{clearTimeout(previewCloseTimeout);if(previewAnimation)previewAnimation.cancel();previewAnimation=undefined;previewClosing=false;imagePreview.classList.remove('preview-opening','preview-closing');});
     amoreCategories.addEventListener('click',event=>{const category=event.target.closest('[data-category]');if(!category)return;activeAmoreCategory=category.dataset.category;renderAmoreCatalog();});
     amoreProducts.addEventListener('change',event=>{if(event.target.matches('[data-bravo-pizza]')){if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}bravoSelections.set(event.target.dataset.bravoPizza,Number(event.target.value));renderAmoreProducts();}});
     amoreProducts.addEventListener('click',event=>{const button=event.target.closest('[data-quantity-change]');if(!button)return;if(STORE_HOURS[activeStore]&&!isStoreOpen(activeStore)){refreshStoreAvailability();return;}const productId=Number(button.dataset.productId),next=(amoreDraft.get(productId)||0)+Number(button.dataset.quantityChange);if(next>0)amoreDraft.set(productId,next);else amoreDraft.delete(productId);renderAmoreProducts();});
