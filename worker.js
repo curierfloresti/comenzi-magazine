@@ -1,6 +1,8 @@
 const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
 const REVIEWS_PREFIX = 'review:';
+const REVIEW_DEVICE_PREFIX = 'review-device:';
+const REVIEW_DEVICE_ID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
 const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Magazin de flori', 'Șampanie și băuturi alcoolice', 'Samurai Sushi', 'Davidan', 'Casa perfectă și curată'];
@@ -162,6 +164,10 @@ export default {
         return json({ ok: false, error: 'Datele recenziei nu sunt valide.' }, 400, origin);
       }
       if (typeof review.website === 'string' && review.website.trim()) return json({ ok: true, pending: true }, 200, origin);
+      const deviceId = typeof review.deviceId === 'string' && REVIEW_DEVICE_ID_PATTERN.test(review.deviceId)
+        ? review.deviceId.toLowerCase()
+        : '';
+      if (!deviceId) return json({ ok: false, error: 'Nu am putut verifica dispozitivul. Reîncarcă pagina și încearcă din nou.' }, 400, origin);
       const name = typeof review.name === 'string' ? review.name.trim() : '';
       const comment = typeof review.comment === 'string' ? review.comment.trim() : '';
       if (name.length > MAX_REVIEW_NAME_LENGTH || comment.length < 3 || comment.length > MAX_REVIEW_COMMENT_LENGTH
@@ -183,12 +189,26 @@ export default {
       if (new TextEncoder().encode(JSON.stringify(metadata)).byteLength > 1024) {
         return json({ ok: false, error: 'Numele sau comentariul recenziei este prea lung.' }, 400, origin);
       }
+      const deviceKey = `${REVIEW_DEVICE_PREFIX}${deviceId}`;
+      let deviceReserved = false;
       try {
+        if (await env.ORDERS_STATUS.get(deviceKey)) {
+          return json({ ok: false, error: 'De pe acest dispozitiv a fost deja trimisă o recenzie.' }, 409, origin);
+        }
+        await env.ORDERS_STATUS.put(deviceKey, record.id);
+        deviceReserved = true;
         await env.ORDERS_STATUS.put(`${REVIEWS_PREFIX}${record.id}`, JSON.stringify(record), {
           metadata,
         });
         return json({ ok: true, pending: true }, 201, origin);
       } catch {
+        if (deviceReserved) {
+          try {
+            await env.ORDERS_STATUS.delete(deviceKey);
+          } catch (error) {
+            console.error('Nu am putut elibera identificatorul dispozitivului după eroarea de salvare:', error);
+          }
+        }
         return json({ ok: false, error: 'Nu am putut salva recenzia. Încearcă din nou.' }, 503, origin);
       }
     }

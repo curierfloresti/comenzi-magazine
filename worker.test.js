@@ -4,6 +4,7 @@ import worker from './worker.js';
 
 const ORIGIN = 'https://curierfloresti.github.io';
 const PASSWORD = 'test-admin-password';
+const DEVICE_ID = '11111111-1111-4111-8111-111111111111';
 
 class MemoryKV {
   constructor() {
@@ -61,7 +62,7 @@ test('reviews stay private until approved by an authenticated admin', async () =
   const env = createEnv();
   const submitted = await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { name: 'Ana', rating: 5, speedRating: 4, comment: 'Foarte bun și rapid.' },
+    body: { deviceId: DEVICE_ID, name: 'Ana', rating: 5, speedRating: 4, comment: 'Foarte bun și rapid.' },
   }), env);
   assert.equal(submitted.status, 201);
 
@@ -93,7 +94,17 @@ test('rejects invalid ratings and comments', async () => {
   const env = createEnv();
   const response = await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { rating: 6, speedRating: 3, comment: 'OK' },
+    body: { deviceId: DEVICE_ID, rating: 6, speedRating: 3, comment: 'OK' },
+  }), env);
+  assert.equal(response.status, 400);
+  assert.equal(env.ORDERS_STATUS.values.size, 0);
+});
+
+test('requires a valid browser device token', async () => {
+  const env = createEnv();
+  const response = await worker.fetch(makeRequest('/reviews', {
+    method: 'POST',
+    body: { rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' },
   }), env);
   assert.equal(response.status, 400);
   assert.equal(env.ORDERS_STATUS.values.size, 0);
@@ -113,7 +124,7 @@ test('rejects and permanently deletes reviews from the moderation queue', async 
   const env = createEnv();
   await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { rating: 4, speedRating: 5, comment: 'Livrare foarte rapidă.' },
+    body: { deviceId: DEVICE_ID, rating: 4, speedRating: 5, comment: 'Livrare foarte rapidă.' },
   }), env);
 
   const pendingResponse = await worker.fetch(makeRequest('/admin/reviews', { password: PASSWORD }), env);
@@ -124,8 +135,21 @@ test('rejects and permanently deletes reviews from the moderation queue', async 
     body: { action: 'reject' },
   }), env);
   assert.equal(rejection.status, 200);
-  assert.equal(env.ORDERS_STATUS.values.size, 0);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 0);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review-device:')).length, 1);
 
   const publicResponse = await worker.fetch(makeRequest('/reviews'), env);
   assert.deepEqual((await readJson(publicResponse)).reviews, []);
+});
+
+test('allows only one review from the same browser device token', async () => {
+  const env = createEnv();
+  const body = { deviceId: DEVICE_ID, rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' };
+  const first = await worker.fetch(makeRequest('/reviews', { method: 'POST', body }), env);
+  const duplicate = await worker.fetch(makeRequest('/reviews', { method: 'POST', body }), env);
+
+  assert.equal(first.status, 201);
+  assert.equal(duplicate.status, 409);
+  assert.equal((await readJson(duplicate)).error, 'De pe acest dispozitiv a fost deja trimisă o recenzie.');
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 1);
 });
