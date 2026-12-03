@@ -1,8 +1,8 @@
 const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
 const REVIEWS_PREFIX = 'review:';
-const REVIEW_DEVICE_PREFIX = 'review-device:';
-const REVIEW_DEVICE_ID_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
+const REVIEW_ORDER_PREFIX = 'review-order:';
+const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
 const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Magazin de flori', 'Șampanie și băuturi alcoolice', 'Samurai Sushi', 'Davidan', 'Casa perfectă și curată'];
@@ -120,6 +120,20 @@ function reviewMetadata(review) {
   return { name, rating, speedRating, comment, createdAt, status };
 }
 
+async function getReviewOrderKey(token) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  const encoded = Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${REVIEW_ORDER_PREFIX}${encoded}`;
+}
+
+async function discardReviewOrderToken(env, key) {
+  try {
+    await env.ORDERS_STATUS.delete(key);
+  } catch (error) {
+    console.error('Nu am putut șterge tokenul de recenzie pentru o comandă eșuată:', error);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -164,10 +178,10 @@ export default {
         return json({ ok: false, error: 'Datele recenziei nu sunt valide.' }, 400, origin);
       }
       if (typeof review.website === 'string' && review.website.trim()) return json({ ok: true, pending: true }, 200, origin);
-      const deviceId = typeof review.deviceId === 'string' && REVIEW_DEVICE_ID_PATTERN.test(review.deviceId)
-        ? review.deviceId.toLowerCase()
+      const orderToken = typeof review.orderToken === 'string' && REVIEW_ORDER_TOKEN_PATTERN.test(review.orderToken)
+        ? review.orderToken.toLowerCase()
         : '';
-      if (!deviceId) return json({ ok: false, error: 'Nu am putut verifica dispozitivul. Reîncarcă pagina și încearcă din nou.' }, 400, origin);
+      if (!orderToken) return json({ ok: false, error: 'Poți trimite o recenzie doar după ce ai făcut o comandă.' }, 403, origin);
       const name = typeof review.name === 'string' ? review.name.trim() : '';
       const comment = typeof review.comment === 'string' ? review.comment.trim() : '';
       if (name.length > MAX_REVIEW_NAME_LENGTH || comment.length < 3 || comment.length > MAX_REVIEW_COMMENT_LENGTH
@@ -189,24 +203,29 @@ export default {
       if (new TextEncoder().encode(JSON.stringify(metadata)).byteLength > 1024) {
         return json({ ok: false, error: 'Numele sau comentariul recenziei este prea lung.' }, 400, origin);
       }
-      const deviceKey = `${REVIEW_DEVICE_PREFIX}${deviceId}`;
-      let deviceReserved = false;
+      let orderKey;
+      let orderRecord;
       try {
-        if (await env.ORDERS_STATUS.get(deviceKey)) {
-          return json({ ok: false, error: 'De pe acest dispozitiv a fost deja trimisă o recenzie.' }, 409, origin);
-        }
-        await env.ORDERS_STATUS.put(deviceKey, record.id);
-        deviceReserved = true;
+        orderKey = await getReviewOrderKey(orderToken);
+        orderRecord = await env.ORDERS_STATUS.get(orderKey, { type: 'json' });
+        if (!orderRecord) return json({ ok: false, error: 'Comanda nu a fost găsită. Trimite o comandă înainte de recenzie.' }, 403, origin);
+        if (orderRecord.status !== 'available') return json({ ok: false, error: 'Pentru această comandă a fost deja trimisă o recenzie.' }, 409, origin);
+        orderRecord.status = 'used';
+        orderRecord.reviewId = record.id;
+        await env.ORDERS_STATUS.put(orderKey, JSON.stringify(orderRecord));
+        record.orderId = orderRecord.orderId;
         await env.ORDERS_STATUS.put(`${REVIEWS_PREFIX}${record.id}`, JSON.stringify(record), {
           metadata,
         });
         return json({ ok: true, pending: true }, 201, origin);
       } catch {
-        if (deviceReserved) {
+        if (orderKey && orderRecord?.status === 'used') {
           try {
-            await env.ORDERS_STATUS.delete(deviceKey);
+            orderRecord.status = 'available';
+            delete orderRecord.reviewId;
+            await env.ORDERS_STATUS.put(orderKey, JSON.stringify(orderRecord));
           } catch (error) {
-            console.error('Nu am putut elibera identificatorul dispozitivului după eroarea de salvare:', error);
+            console.error('Nu am putut elibera tokenul de recenzie după eroarea de salvare:', error);
           }
         }
         return json({ ok: false, error: 'Nu am putut salva recenzia. Încearcă din nou.' }, 503, origin);
@@ -396,6 +415,17 @@ export default {
       paymentTotalLine,
     ].filter(Boolean).join('\n');
     const paymentTotalOffset = text.length - paymentTotalLine.length;
+    const reviewToken = crypto.randomUUID();
+    const reviewOrderKey = await getReviewOrderKey(reviewToken);
+    try {
+      await env.ORDERS_STATUS.put(reviewOrderKey, JSON.stringify({
+        orderId: crypto.randomUUID(),
+        status: 'available',
+        createdAt: new Date().toISOString(),
+      }));
+    } catch {
+      return json({ ok: false, error: 'Nu am putut pregăti recenzia pentru această comandă.' }, 503, origin);
+    }
 
     let telegramResponse;
     try {
@@ -409,12 +439,14 @@ export default {
         }),
       });
     } catch {
+      await discardReviewOrderToken(env, reviewOrderKey);
       return json({ ok: false, error: 'Nu am putut contacta Telegram. Încearcă din nou.' }, 502, origin);
     }
     const telegramResult = await telegramResponse.json().catch(() => ({}));
     if (!telegramResponse.ok || !telegramResult.ok) {
+      await discardReviewOrderToken(env, reviewOrderKey);
       return json({ ok: false, error: 'Telegram nu a acceptat mesajul. Verifică configurarea botului.' }, 502, origin);
     }
-    return json({ ok: true }, 200, origin);
+    return json({ ok: true, reviewToken }, 200, origin);
   },
 };

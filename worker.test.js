@@ -4,7 +4,7 @@ import worker from './worker.js';
 
 const ORIGIN = 'https://curierfloresti.github.io';
 const PASSWORD = 'test-admin-password';
-const DEVICE_ID = '11111111-1111-4111-8111-111111111111';
+const ORDER_TOKEN = '22222222-2222-4222-8222-222222222222';
 
 class MemoryKV {
   constructor() {
@@ -43,6 +43,20 @@ function createEnv() {
   };
 }
 
+async function reviewOrderKey(token) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return `review-order:${Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+async function seedReviewOrder(env, token = ORDER_TOKEN) {
+  await env.ORDERS_STATUS.put(await reviewOrderKey(token), JSON.stringify({
+    orderId: crypto.randomUUID(),
+    status: 'available',
+    createdAt: new Date().toISOString(),
+  }));
+  return token;
+}
+
 function makeRequest(path, { method = 'GET', body, password } = {}) {
   const headers = { Origin: ORIGIN };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -60,9 +74,10 @@ async function readJson(response) {
 
 test('reviews stay private until approved by an authenticated admin', async () => {
   const env = createEnv();
+  const orderToken = await seedReviewOrder(env);
   const submitted = await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { deviceId: DEVICE_ID, name: 'Ana', rating: 5, speedRating: 4, comment: 'Foarte bun și rapid.' },
+    body: { orderToken, name: 'Ana', rating: 5, speedRating: 4, comment: 'Foarte bun și rapid.' },
   }), env);
   assert.equal(submitted.status, 201);
 
@@ -88,25 +103,33 @@ test('reviews stay private until approved by an authenticated admin', async () =
   const publicAfterApproval = await worker.fetch(makeRequest('/reviews'), env);
   const [published] = (await readJson(publicAfterApproval)).reviews;
   assert.equal(published.comment, 'Foarte bun și rapid.');
+
+  const duplicate = await worker.fetch(makeRequest('/reviews', {
+    method: 'POST',
+    body: { orderToken, rating: 5, speedRating: 5, comment: 'A doua recenzie.' },
+  }), env);
+  assert.equal(duplicate.status, 409);
 });
 
 test('rejects invalid ratings and comments', async () => {
   const env = createEnv();
+  const orderToken = await seedReviewOrder(env);
   const response = await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { deviceId: DEVICE_ID, rating: 6, speedRating: 3, comment: 'OK' },
+    body: { orderToken, rating: 6, speedRating: 3, comment: 'OK' },
   }), env);
   assert.equal(response.status, 400);
-  assert.equal(env.ORDERS_STATUS.values.size, 0);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 0);
+  assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(orderToken), { type: 'json' })).status, 'available');
 });
 
-test('requires a valid browser device token', async () => {
+test('requires a token created by a successful order', async () => {
   const env = createEnv();
   const response = await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' },
+    body: { orderToken: ORDER_TOKEN, rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' },
   }), env);
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 403);
   assert.equal(env.ORDERS_STATUS.values.size, 0);
 });
 
@@ -122,9 +145,10 @@ test('silently discards submissions caught by the honeypot', async () => {
 
 test('rejects and permanently deletes reviews from the moderation queue', async () => {
   const env = createEnv();
+  const orderToken = await seedReviewOrder(env);
   await worker.fetch(makeRequest('/reviews', {
     method: 'POST',
-    body: { deviceId: DEVICE_ID, rating: 4, speedRating: 5, comment: 'Livrare foarte rapidă.' },
+    body: { orderToken, rating: 4, speedRating: 5, comment: 'Livrare foarte rapidă.' },
   }), env);
 
   const pendingResponse = await worker.fetch(makeRequest('/admin/reviews', { password: PASSWORD }), env);
@@ -136,20 +160,71 @@ test('rejects and permanently deletes reviews from the moderation queue', async 
   }), env);
   assert.equal(rejection.status, 200);
   assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 0);
-  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review-device:')).length, 1);
 
   const publicResponse = await worker.fetch(makeRequest('/reviews'), env);
   assert.deepEqual((await readJson(publicResponse)).reviews, []);
 });
 
-test('allows only one review from the same browser device token', async () => {
+test('allows a new review after each separate order', async () => {
   const env = createEnv();
-  const body = { deviceId: DEVICE_ID, rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' };
-  const first = await worker.fetch(makeRequest('/reviews', { method: 'POST', body }), env);
-  const duplicate = await worker.fetch(makeRequest('/reviews', { method: 'POST', body }), env);
+  const firstToken = await seedReviewOrder(env, ORDER_TOKEN);
+  const secondToken = await seedReviewOrder(env, '33333333-3333-4333-8333-333333333333');
+  for (const orderToken of [firstToken, secondToken]) {
+    const response = await worker.fetch(makeRequest('/reviews', {
+      method: 'POST',
+      body: { orderToken, rating: 5, speedRating: 5, comment: 'Foarte mulțumit.' },
+    }), env);
+    assert.equal(response.status, 201);
+  }
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 2);
+});
 
-  assert.equal(first.status, 201);
-  assert.equal(duplicate.status, 409);
-  assert.equal((await readJson(duplicate)).error, 'De pe acest dispozitiv a fost deja trimisă o recenzie.');
-  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review:')).length, 1);
+test('issues a separate review token for each order accepted by Telegram', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const body = {
+    name: 'Ana',
+    phone: '060123456',
+    locality: 'Florești',
+    street: 'Strada 1',
+    details: '',
+    deliveryFee: 50,
+    orders: [{ store: 'Farmacie', items: 'Medicament' }],
+  };
+
+  const firstResponse = await worker.fetch(makeRequest('/', { method: 'POST', body }), env);
+  const secondResponse = await worker.fetch(makeRequest('/', { method: 'POST', body }), env);
+  const first = await readJson(firstResponse);
+  const second = await readJson(secondResponse);
+
+  assert.equal(firstResponse.status, 200);
+  assert.equal(secondResponse.status, 200);
+  assert.match(first.reviewToken, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu);
+  assert.notEqual(first.reviewToken, second.reviewToken);
+  assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(first.reviewToken), { type: 'json' })).status, 'available');
+  assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(second.reviewToken), { type: 'json' })).status, 'available');
+});
+
+test('removes review eligibility when Telegram rejects the order', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: false }), { status: 200 }));
+  const response = await worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: {
+      name: 'Ana',
+      phone: '060123456',
+      locality: 'Florești',
+      street: 'Strada 1',
+      details: '',
+      deliveryFee: 50,
+      orders: [{ store: 'Farmacie', items: 'Medicament' }],
+    },
+  }), env);
+
+  assert.equal(response.status, 502);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('review-order:')).length, 0);
 });
