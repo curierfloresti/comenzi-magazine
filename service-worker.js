@@ -1,4 +1,4 @@
-const CACHE_NAME='comenzi-floresti-pwa-v15';
+const CACHE_NAME='comenzi-floresti-pwa-v16';
 const APP_SHELL='./index.html';
 const STORE_IMAGES=new Set([
   './assets/bravo-logo-optimized.webp',
@@ -6,7 +6,8 @@ const STORE_IMAGES=new Set([
   './assets/panda-logo-optimized.webp',
   './assets/farmacie-logo-optimized.webp',
   './assets/davidan-store-optimized.webp',
-  './assets/casa-perfecta-si-curata-optimized.webp'
+  './assets/casa-perfecta-si-curata-optimized.webp',
+  './assets/flori-buchet.jpeg'
 ].map(path=>new URL(path,self.location.href).pathname));
 
 self.addEventListener('install',event=>{

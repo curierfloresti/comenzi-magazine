@@ -1,6 +1,6 @@
 # ComandăLocal
 
-Site în limba română pentru comenzi de la Bravo, Amore Sushi, Panda, Farmacie, Samurai Sushi, Davidan și Casa perfectă și curată. Clientul completează formularul și trimite comanda direct pe Telegram printr-un Cloudflare Worker; pagina nu redirecționează clientul în Telegram.
+Site în limba română pentru comenzi de la Bravo, Amore Sushi, Panda, Farmacie, Magazin de flori, Samurai Sushi, Davidan și Casa perfectă și curată. Clientul completează formularul și trimite comanda direct pe Telegram printr-un Cloudflare Worker; pagina nu redirecționează clientul în Telegram.
 
 ## Activarea trimiterii comenzilor în Telegram
 
@@ -28,7 +28,7 @@ Site-ul GitHub Pages este static, așa că tokenul Telegram nu trebuie pus în `
 7. În `index.html`, înlocuiește `https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev` din `ORDER_API_URL` cu URL-ul Worker-ului publicat și salvează modificarea.
 8. Pentru ca botul să poată trimite mesaje, ai nevoie să fi pornit conversația cu botul; apoi testează o comandă.
 
-Worker-ul acceptă cereri doar de la originea GitHub Pages a acestui repository și trimite prin Telegram numele, telefonul, adresa și detaliile comenzii. Dacă este configurat `STORE_PHONE_NUMBERS`, atașează fiecărui magazin comandat numărul lui de telefon, vizibil doar în conversația Telegram destinatară. Mesajul include suma produselor și livrarea, iar totalul de plată apare pe ultimul rând, evidențiat cu aldine. Pentru Farmacie, prețurile pot lipsi; Telegram indică suma și totalul ca parțiale, fără să estimeze produsele neprețuite. Configurează politicile de confidențialitate și păstrează tokenul botului secret. Înainte de configurare, formularul nu trimite nicio comandă și afișează un mesaj informativ.
+Worker-ul acceptă cereri doar de la originea GitHub Pages a acestui repository și trimite prin Telegram numele, telefonul, adresa și detaliile comenzii. Dacă este configurat `STORE_PHONE_NUMBERS`, atașează fiecărui magazin comandat numărul lui de telefon, vizibil doar în conversația Telegram destinatară. Mesajul include suma produselor și livrarea, iar totalul de plată apare pe ultimul rând, evidențiat cu aldine. Pentru Farmacie și Magazin de flori, clientul poate descrie produsele dorite fără să introducă prețuri; Telegram indică suma și totalul ca parțiale, fără să estimeze produsele neprețuite. Pentru comenzile de flori, formularul oferă și apel direct către curier la 060304052. Configurează politicile de confidențialitate și păstrează tokenul botului secret. Înainte de configurare, formularul nu trimite nicio comandă și afișează un mesaj informativ.
 
 Primul magazin comandat este inclus în taxa de livrare, iar fiecare magazin suplimentar adaugă 10 lei. După modificarea `worker.js`, publică din nou codul în Cloudflare pentru ca validarea prețului și notificările comenzilor să rămână sincronizate cu site-ul.
 
