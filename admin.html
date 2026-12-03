@@ -20,6 +20,15 @@
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
+    #review-queue{display:grid;gap:12px;margin:22px 0}
+    #review-queue h2{margin:0;font-size:19px}
+    .pending-review{padding:14px;border:1px solid #d5e0e5;border-radius:14px;background:#fff}
+    .pending-review h3{margin:0 0 6px;font-size:16px}
+    .pending-review p{white-space:pre-wrap;overflow-wrap:anywhere}
+    .review-actions{display:flex;gap:8px}
+    .review-actions button{margin:0}
+    .review-actions .reject{background:#8d2b1d}
+    .empty-reviews{color:#5e7387}
     .note{color:#5e7387;font-size:14px}
     [hidden]{display:none!important}
   </style>
@@ -35,6 +44,11 @@
     <section id="controls" hidden>
       <p id="state" role="status"></p>
       <button id="toggle" type="button"></button>
+      <section id="review-queue" aria-labelledby="review-heading">
+        <h2 id="review-heading">Recenzii în așteptare</h2>
+        <p id="review-message" class="empty-reviews" role="status">Se încarcă recenziile…</p>
+        <div id="pending-reviews"></div>
+      </section>
       <button id="logout" type="button">Ieșire</button>
     </section>
     <p id="message" role="alert"></p>
@@ -48,6 +62,8 @@
     const stateLabel=document.getElementById('state');
     const toggleButton=document.getElementById('toggle');
     const message=document.getElementById('message');
+    const reviewMessage=document.getElementById('review-message');
+    const pendingReviews=document.getElementById('pending-reviews');
     let password='';
     let isClosed=false;
 
@@ -70,6 +86,65 @@
       controls.hidden=false;
     }
 
+    function renderPendingReviews(reviews){
+      pendingReviews.replaceChildren();
+      if(!reviews.length){
+        reviewMessage.textContent='Nu sunt recenzii în așteptare.';
+        return;
+      }
+      reviewMessage.textContent=`Recenzii care necesită aprobare: ${reviews.length}`;
+      for(const review of reviews){
+        const card=document.createElement('article');
+        card.className='pending-review';
+        const heading=document.createElement('h3');
+        heading.textContent=review.name||'Client anonim';
+        const ratings=document.createElement('p');
+        ratings.textContent=`Comanda: ${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)} · Livrare: ${'★'.repeat(review.speedRating)}${'☆'.repeat(5-review.speedRating)}`;
+        const comment=document.createElement('p');
+        comment.textContent=review.comment;
+        const date=document.createElement('small');
+        date.textContent=new Date(review.createdAt).toLocaleString('ro-MD');
+        const actions=document.createElement('div');
+        actions.className='review-actions';
+        for(const [action,label,className] of [['approve','Aprobă',''],['reject','Respinge','reject']]){
+          const button=document.createElement('button');
+          button.type='button';
+          button.textContent=label;
+          if(className)button.className=className;
+          button.addEventListener('click',()=>moderateReview(review.id,action,button));
+          actions.append(button);
+        }
+        card.append(heading,ratings,comment,date,actions);
+        pendingReviews.append(card);
+      }
+    }
+
+    async function refreshPendingReviews(){
+      reviewMessage.textContent='Se încarcă recenziile…';
+      try{
+        const result=await request('admin/reviews');
+        renderPendingReviews(Array.isArray(result.reviews)?result.reviews:[]);
+      }catch(error){
+        reviewMessage.textContent=error.message;
+      }
+    }
+
+    async function moderateReview(id,action,button){
+      if(action==='reject'&&!window.confirm('Respingi și ștergi definitiv această recenzie?'))return;
+      button.disabled=true;
+      try{
+        await request(`admin/reviews/${encodeURIComponent(id)}`,{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action}),
+        });
+        await refreshPendingReviews();
+      }catch(error){
+        message.textContent=error.message;
+        button.disabled=false;
+      }
+    }
+
     login.addEventListener('submit',async event=>{
       event.preventDefault();
       message.textContent='';
@@ -79,6 +154,7 @@
         await request('admin/auth',{method:'POST'});
         render(await request('status'));
         login.hidden=true;
+        await refreshPendingReviews();
       }catch(error){
         password='';
         passwordInput.value='';

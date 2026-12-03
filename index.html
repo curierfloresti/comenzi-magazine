@@ -147,6 +147,22 @@
     .fields { display:grid; grid-template-columns:1fr 1fr; gap:13px; }label.field { display:grid; gap:7px; color:#35443b; font-size:14px; font-weight:750; }
     input[type="text"],input[type="tel"],select,textarea { width:100%; border:1px solid rgba(188,205,195,.8); border-radius:13px; background:rgba(255,255,255,.72); color:var(--ink); padding:13px 14px; font:400 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; outline:none; }.wide { grid-column:1/-1; }
     .delivery-price { grid-column:1/-1; border:1px solid rgba(255,255,255,.82); border-radius:14px; background:rgba(219,239,226,.72); color:#185b38; padding:13px 15px; font-weight:800; }
+    .review-form { display:grid; gap:14px; margin-top:18px; }
+    .review-rating { min-width:0; margin:0; padding:0; border:0; }
+    .review-rating legend { margin-bottom:6px; color:#35443b; font-size:14px; font-weight:750; }
+    .review-stars { display:flex; flex-direction:row-reverse; justify-content:flex-end; width:max-content; }
+    .review-stars input { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; clip-path:inset(50%); }
+    .review-stars label { padding:2px 4px; color:#aab5ac; font-size:32px; line-height:1; cursor:pointer; }
+    .review-stars label:hover,.review-stars label:hover~label,.review-stars input:checked+label,.review-stars input:checked~label { color:#e7a82b; }
+    .review-stars input:focus-visible+label { outline:2px solid var(--green); outline-offset:2px; border-radius:5px; }
+    .review-honeypot { position:absolute!important; left:-10000px!important; width:1px!important; height:1px!important; overflow:hidden!important; }
+    .reviews-list { display:grid; gap:10px; margin-top:16px; }
+    .review-card { padding:14px; border:1px solid rgba(255,255,255,.84); border-radius:15px; background:rgba(255,255,255,.5); }
+    .review-card h3 { margin:0 0 4px; font-size:15px; }
+    .review-card p { margin:8px 0 0; color:#405047; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.45; }
+    .review-ratings { color:#58675d; font-size:13px; line-height:1.5; }
+    .review-ratings strong { color:#9a6a0a; }
+    .review-status { min-height:20px; margin:8px 0 0; color:var(--green); font-size:14px; font-weight:700; }
     #delivery-price,#payment-total { margin-top:14px; white-space:pre-line; }
     #delivery-price + #payment-total { margin-top:0; }
     .submit { border:1px solid rgba(255,255,255,.3); border-radius:15px; background:linear-gradient(180deg,rgba(43,145,96,.96),rgba(30,112,77,.96)); color:#fff; padding:16px 22px; font:800 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }.submit:disabled { opacity:.62; cursor:wait; }.privacy { margin:-7px 10px 0; color:var(--muted); text-align:center; font-size:12px; line-height:1.5; }
@@ -296,6 +312,38 @@
       <div id="notice" class="notice" role="status"></div><button class="submit" id="submit-button" type="submit">Trimite comanda&nbsp; →</button>
       <p class="privacy">Datele introduse vor fi folosite pentru procesarea și confirmarea comenzii.<span id="phone-contact"><br>Pentru informații și neclarități, apelați la tel. <a href="tel:060304052">060304052</a>.</span></p>
     </form>
+    <section class="panel glass" id="reviews" aria-labelledby="reviews-heading">
+      <h2 class="step-title" id="reviews-heading"><span class="step">★</span> Recenzii de la clienți</h2>
+      <p class="hint">Spune-ne cum ți s-a părut comanda și livrarea.</p>
+      <form class="review-form" id="review-form">
+        <label class="field">Numele tău (opțional, va fi public)<input type="text" name="name" maxlength="60" autocomplete="nickname"></label>
+        <fieldset class="review-rating" aria-required="true">
+          <legend>Cât de mult ți-a plăcut comanda?</legend>
+          <div class="review-stars" role="radiogroup" aria-label="Evaluarea comenzii">
+            <input id="order-rating-5" type="radio" name="rating" value="5" required><label for="order-rating-5" aria-label="5 stele">★</label>
+            <input id="order-rating-4" type="radio" name="rating" value="4"><label for="order-rating-4" aria-label="4 stele">★</label>
+            <input id="order-rating-3" type="radio" name="rating" value="3"><label for="order-rating-3" aria-label="3 stele">★</label>
+            <input id="order-rating-2" type="radio" name="rating" value="2"><label for="order-rating-2" aria-label="2 stele">★</label>
+            <input id="order-rating-1" type="radio" name="rating" value="1"><label for="order-rating-1" aria-label="1 stea">★</label>
+          </div>
+        </fieldset>
+        <fieldset class="review-rating" aria-required="true">
+          <legend>Cât de rapidă a fost livrarea?</legend>
+          <div class="review-stars" role="radiogroup" aria-label="Evaluarea vitezei livrării">
+            <input id="speed-rating-5" type="radio" name="speedRating" value="5" required><label for="speed-rating-5" aria-label="5 stele">★</label>
+            <input id="speed-rating-4" type="radio" name="speedRating" value="4"><label for="speed-rating-4" aria-label="4 stele">★</label>
+            <input id="speed-rating-3" type="radio" name="speedRating" value="3"><label for="speed-rating-3" aria-label="3 stele">★</label>
+            <input id="speed-rating-2" type="radio" name="speedRating" value="2"><label for="speed-rating-2" aria-label="2 stele">★</label>
+            <input id="speed-rating-1" type="radio" name="speedRating" value="1"><label for="speed-rating-1" aria-label="1 stea">★</label>
+          </div>
+        </fieldset>
+        <label class="field">Comentariul tău<textarea name="comment" rows="3" maxlength="200" minlength="3" placeholder="Scrie câteva cuvinte despre experiența ta." required></textarea></label>
+        <label class="review-honeypot" aria-hidden="true">Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="submit" id="review-submit" type="submit">Trimite recenzia&nbsp; →</button>
+        <p class="review-status" id="review-status" role="status" aria-live="polite">Recenzia va apărea după ce o aprobă curierul.</p>
+      </form>
+      <div class="reviews-list" id="reviews-list" aria-live="polite"><p class="hint">Se încarcă recenziile…</p></div>
+    </section>
   </main>
   <footer>Livrările se efectuează zilnic între 09:00 și 22:00.<br>Comanda este confirmată după ce primești un răspuns de la curier.</footer>
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><p id="flower-call-note" hidden>Pentru comanda de flori, sună curierul la tel. <a href="tel:060304052">060304052</a>.</p><p id="alcohol-age-note" hidden>Produse destinate persoanelor de 18 ani și peste.</p><p id="alcohol-call-note" hidden>Pentru a clarifica tipul și marca băuturii, sună curierul la tel. <a href="tel:060304052">060304052</a>.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" id="store-items-label" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
@@ -399,6 +447,9 @@
       'Total de plată':'К оплате',
       'Total parțial':'Промежуточная сумма',
       'Livrare':'Доставка',
+      'Nu am putut încărca recenziile.':'Не удалось загрузить отзывы.',
+      'Nu există recenzii publicate.':'Опубликованных отзывов пока нет.',
+      'Recenzia a fost trimisă. Va apărea după aprobare.':'Отзыв отправлен. Он появится после одобрения.',
       'Prețul produselor fără preț indicat se confirmă.':'Цены на товары без указанной стоимости уточняются.',
       'Costul livrării la':'Стоимость доставки в',
       'lei':'леев',
@@ -438,6 +489,21 @@
       'Scrie tipul și denumirea băuturii dorite.':'Укажите тип и название напитка.',
       'Produse destinate persoanelor de 18 ani și peste.':'Товары предназначены для лиц старше 18 лет.',
       'Pentru a clarifica tipul și marca băuturii, sună curierul la tel.':'Чтобы уточнить тип и марку напитка, позвоните курьеру по телефону.',
+      'Recenzii de la clienți':'Отзывы клиентов',
+      'Spune-ne cum ți s-a părut comanda și livrarea.':'Расскажите, как вам заказ и доставка.',
+      'Numele tău (opțional, va fi public)':'Ваше имя (необязательно, будет видно всем)',
+      'Cât de mult ți-a plăcut comanda?':'Насколько вам понравился заказ?',
+      'Cât de rapidă a fost livrarea?':'Насколько быстрой была доставка?',
+      'Comentariul tău':'Ваш отзыв',
+      'Scrie câteva cuvinte despre experiența ta.':'Напишите несколько слов о вашем опыте.',
+      'Trimite recenzia':'Отправить отзыв',
+      'Recenzia va apărea după ce o aprobă curierul.':'Отзыв появится после одобрения курьером.',
+      'Se încarcă recenziile…':'Загрузка отзывов…',
+      'Se trimite recenzia…':'Отзыв отправляется…',
+      'Încă nu sunt recenzii publicate.':'Пока нет опубликованных отзывов.',
+      'Client anonim':'Анонимный клиент',
+      'Comanda':'Заказ',
+      'Livrare':'Доставка',
       'este închis. Program':'закрыт. Часы работы',
       'Curier Florești':'Курьер Флорешть',
       'Casa perfectă și curată':'Идеальный и чистый дом',
@@ -561,6 +627,9 @@
       if(notice.textContent)notice.textContent=translateText(notice.dataset.sourceText||notice.textContent);
       submitButton.innerHTML=`${translateText('Trimite comanda')}&nbsp; →`;
       if(form.dataset.submitting==='true')submitButton.textContent=translateText('Se trimite comanda…');
+      reviewSubmitButton.innerHTML=`${translateText('Trimite recenzia')}&nbsp; →`;
+      if(reviewForm.dataset.submitting==='true')reviewSubmitButton.textContent=translateText('Se trimite recenzia…');
+      reviewStatus.textContent=translateText(reviewStatus.dataset.sourceText||'Recenzia va apărea după ce o aprobă curierul.');
       if(dialog.open){
         document.getElementById('dialog-store-name').textContent=activeStore?translateStoreName(activeStore):translateText('Magazin');
         document.getElementById('store-items-label').textContent=translateText(activeStore==='Magazin de flori'?'Ce flori dorești?':activeStore==='Șampanie și băuturi alcoolice'?'Ce băutură dorești?':'Produsele dorite');
@@ -1252,7 +1321,7 @@
       SAMURAI_PRODUCTS.push({...details,id:firstAdditionalProductId+index,name,price,category,image:details.image?`assets/samurai-menu/${details.image}`:undefined});
     });
     const samuraiSizes=new Map();
-    const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.';const bravoSelections=new Map(),STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'},'Magazin de flori':{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},'Șampanie și băuturi alcoolice':{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'}},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),reviewForm=document.getElementById('review-form'),reviewSubmitButton=document.getElementById('review-submit'),reviewStatus=document.getElementById('review-status'),reviewsList=document.getElementById('reviews-list'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.';const bravoSelections=new Map(),STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'},'Magazin de flori':{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},'Șampanie și băuturi alcoolice':{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'}},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     localitySelect.addEventListener('invalid',()=>{localitySelect.setCustomValidity(localitySelect.validity.valueMissing?translateText('Selectați locația dumneavoastră.'):'');});
     localitySelect.addEventListener('change',()=>{localitySelect.setCustomValidity('');});
     if(/Android/i.test(navigator.userAgent)&&typeof HTMLDialogElement!=='undefined'&&typeof HTMLDialogElement.prototype.showModal==='function'){
@@ -1552,6 +1621,77 @@
         window.location.href='./admin.html';
       }
     });
+    function setReviewStatus(message,isError=false){
+      reviewStatus.dataset.sourceText=message;
+      reviewStatus.textContent=translateText(message);
+      reviewStatus.style.color=isError?'#8d2b1d':'';
+    }
+    function renderReviews(reviews){
+      reviewsList.replaceChildren();
+      if(!reviews.length){
+        const empty=document.createElement('p');
+        empty.className='hint';
+        empty.textContent=translateText('Nu există recenzii publicate.');
+        reviewsList.append(empty);
+        return;
+      }
+      for(const review of reviews){
+        const card=document.createElement('article');
+        card.className='review-card';
+        const author=document.createElement('h3');
+        author.textContent=review.name||translateText('Client anonim');
+        const ratings=document.createElement('div');
+        ratings.className='review-ratings';
+        const orderRating=document.createElement('div');
+        orderRating.textContent=`${translateText('Comanda')}: ${'★'.repeat(review.rating)}${'☆'.repeat(5-review.rating)}`;
+        const speedRating=document.createElement('div');
+        speedRating.textContent=`${translateText('Livrare')}: ${'★'.repeat(review.speedRating)}${'☆'.repeat(5-review.speedRating)}`;
+        ratings.append(orderRating,speedRating);
+        const comment=document.createElement('p');
+        comment.textContent=review.comment;
+        card.append(author,ratings,comment);
+        reviewsList.append(card);
+      }
+    }
+    async function loadReviews(){
+      try{
+        const response=await fetch(new URL('reviews',ORDER_API_URL),{cache:'no-store'});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.error||translateText('Nu am putut încărca recenziile.'));
+        renderReviews(Array.isArray(result.reviews)?result.reviews:[]);
+      }catch(error){
+        reviewsList.replaceChildren();
+        const failure=document.createElement('p');
+        failure.className='hint';
+        failure.textContent=error.message||translateText('Nu am putut încărca recenziile.');
+        reviewsList.append(failure);
+      }
+    }
+    reviewForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      reviewSubmitButton.disabled=true;
+      reviewForm.dataset.submitting='true';
+      reviewSubmitButton.textContent=translateText('Se trimite recenzia…');
+      try{
+        const values=Object.fromEntries(new FormData(reviewForm).entries());
+        const response=await fetch(new URL('reviews',ORDER_API_URL),{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...values,rating:Number(values.rating),speedRating:Number(values.speedRating)}),
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.ok)throw new Error(result.error||'Nu am putut trimite recenzia.');
+        reviewForm.reset();
+        setReviewStatus('Recenzia a fost trimisă. Va apărea după aprobare.');
+      }catch(error){
+        setReviewStatus(error.message||'Nu am putut trimite recenzia.',true);
+      }finally{
+        delete reviewForm.dataset.submitting;
+        reviewSubmitButton.disabled=false;
+        reviewSubmitButton.innerHTML=`${translateText('Trimite recenzia')}&nbsp; →`;
+      }
+    });
+    loadReviews();
     const winterSnowEnds=new Date(2027,2,1);
     function updateWinterTheme(now=new Date()){
       document.body.classList.add('winter-season');

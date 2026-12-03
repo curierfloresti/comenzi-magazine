@@ -1,5 +1,8 @@
 const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
+const REVIEWS_PREFIX = 'review:';
+const MAX_REVIEW_NAME_LENGTH = 60;
+const MAX_REVIEW_COMMENT_LENGTH = 200;
 const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Magazin de flori', 'Șampanie și băuturi alcoolice', 'Samurai Sushi', 'Davidan', 'Casa perfectă și curată'];
 const DELIVERY_FEES = {
   'Florești':50,'Vărvăreuca':55,'Bobulești':75,'Alexeevca':85,'Gura Camencii':85,'Mărculești':95,'Lunga':105,'Gura Căinarului':115,'Cenușa':125,'Roșietici':125,'Ghindești':135,'Prajila':135,'Răduleni Vechi':135,'Rogojeni':135,'Sevirova':145,'Cașunca':165,'Vadeni':155,'Putinești':175,'Ciripcău':185,'Trifănești':185,'Ciutulești':195,'Nicolaevca':205,'Izvoare':225,'Domulgeni':245,'Temeleuți':325,'Ștefănești':345,
@@ -101,6 +104,20 @@ async function hasAdminPassword(request, env) {
   return difference === 0;
 }
 
+async function listReviews(env, status) {
+  const result = await env.ORDERS_STATUS.list({ prefix: REVIEWS_PREFIX, limit: 1000 });
+  return result.keys
+    .map(key => ({ ...key.metadata, id: key.name.slice(REVIEWS_PREFIX.length) }))
+    .filter(review => review && review.status === status)
+    .sort((first, second) => second.createdAt.localeCompare(first.createdAt))
+    .slice(0, 100);
+}
+
+function reviewMetadata(review) {
+  const { name, rating, speedRating, comment, createdAt, status } = review;
+  return { name, rating, speedRating, comment, createdAt, status };
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -125,6 +142,56 @@ export default {
         return json({ ok: false, error: 'Nu am putut verifica starea comenzilor.' }, 503, origin);
       }
     }
+    if (pathname === '/reviews' && request.method === 'GET') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);
+      try {
+        return json({ reviews: await listReviews(env, 'approved') }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut încărca recenziile.' }, 503, origin);
+      }
+    }
+    if (pathname === '/reviews' && request.method === 'POST') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);
+      let review;
+      try {
+        review = await request.json();
+      } catch {
+        return json({ ok: false, error: 'Datele recenziei nu sunt valide.' }, 400, origin);
+      }
+      if (!review || typeof review !== 'object' || Array.isArray(review)) {
+        return json({ ok: false, error: 'Datele recenziei nu sunt valide.' }, 400, origin);
+      }
+      if (typeof review.website === 'string' && review.website.trim()) return json({ ok: true, pending: true }, 200, origin);
+      const name = typeof review.name === 'string' ? review.name.trim() : '';
+      const comment = typeof review.comment === 'string' ? review.comment.trim() : '';
+      if (name.length > MAX_REVIEW_NAME_LENGTH || comment.length < 3 || comment.length > MAX_REVIEW_COMMENT_LENGTH
+        || !Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5
+        || !Number.isInteger(review.speedRating) || review.speedRating < 1 || review.speedRating > 5) {
+        return json({ ok: false, error: 'Completează recenzia și acordă ambele evaluări între 1 și 5 stele.' }, 400, origin);
+      }
+      const reverseTimestamp = String(9_999_999_999_999 - Date.now()).padStart(13, '0');
+      const record = {
+        id: `${reverseTimestamp}-${crypto.randomUUID()}`,
+        name,
+        rating: review.rating,
+        speedRating: review.speedRating,
+        comment,
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+      };
+      const metadata = reviewMetadata(record);
+      if (new TextEncoder().encode(JSON.stringify(metadata)).byteLength > 1024) {
+        return json({ ok: false, error: 'Numele sau comentariul recenziei este prea lung.' }, 400, origin);
+      }
+      try {
+        await env.ORDERS_STATUS.put(`${REVIEWS_PREFIX}${record.id}`, JSON.stringify(record), {
+          metadata,
+        });
+        return json({ ok: true, pending: true }, 201, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut salva recenzia. Încearcă din nou.' }, 503, origin);
+      }
+    }
     if (pathname === '/admin/auth' && request.method === 'POST') {
       if (!env.ORDERS_STATUS || typeof env.ORDERS_ADMIN_PASSWORD !== 'string'
         || env.ORDERS_ADMIN_PASSWORD.length < 14) {
@@ -132,6 +199,52 @@ export default {
       }
       if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
       return json({ ok: true }, 200, origin);
+    }
+    if (pathname === '/admin/reviews' && request.method === 'GET') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);
+      if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
+      try {
+        return json({ reviews: await listReviews(env, 'pending') }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut încărca recenziile în așteptare.' }, 503, origin);
+      }
+    }
+    if (pathname.startsWith('/admin/reviews/') && request.method === 'POST') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);
+      if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
+      const id = pathname.slice('/admin/reviews/'.length);
+      if (!/^\d{13}-[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu.test(id)) {
+        return json({ ok: false, error: 'Recenzia nu a fost găsită.' }, 404, origin);
+      }
+      let update;
+      try {
+        update = await request.json();
+      } catch {
+        return json({ ok: false, error: 'Datele recenziei nu sunt valide.' }, 400, origin);
+      }
+      if (!update || !['approve', 'reject'].includes(update.action)) {
+        return json({ ok: false, error: 'Alege dacă aprobi sau respingi recenzia.' }, 400, origin);
+      }
+      const key = `${REVIEWS_PREFIX}${id}`;
+      try {
+        const review = await env.ORDERS_STATUS.get(key, { type: 'json' });
+        if (!review || review.status !== 'pending') return json({ ok: false, error: 'Recenzia nu a fost găsită.' }, 404, origin);
+        if (update.action === 'approve') {
+          review.status = 'approved';
+          await env.ORDERS_STATUS.put(key, JSON.stringify(review), { metadata: reviewMetadata(review) });
+        } else {
+          await env.ORDERS_STATUS.delete(key);
+        }
+        return json({ ok: true }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut actualiza recenzia.' }, 503, origin);
+      }
     }
     if (pathname === '/admin/status' && request.method === 'POST') {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea stării comenzilor nu este configurată.' }, 503, origin);
