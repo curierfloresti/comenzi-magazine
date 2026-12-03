@@ -131,17 +131,23 @@
 
     async function moderateReview(id,action,button){
       if(action==='reject'&&!window.confirm('Respingi și ștergi definitiv această recenzie?'))return;
-      button.disabled=true;
+      const card=button.closest('.pending-review');
+      const actionButtons=card.querySelectorAll('button');
+      actionButtons.forEach(actionButton=>{actionButton.disabled=true;});
       try{
         await request(`admin/reviews/${encodeURIComponent(id)}`,{
           method:'POST',
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({action}),
         });
-        await refreshPendingReviews();
+        card.remove();
+        const remaining=pendingReviews.querySelectorAll('.pending-review').length;
+        reviewMessage.textContent=remaining
+          ?`Recenzii care necesită aprobare: ${remaining}`
+          :'Nu sunt recenzii în așteptare.';
       }catch(error){
         message.textContent=error.message;
-        button.disabled=false;
+        actionButtons.forEach(actionButton=>{actionButton.disabled=false;});
       }
     }
 
