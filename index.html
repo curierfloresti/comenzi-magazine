@@ -1621,10 +1621,10 @@
         window.location.href='./admin.html';
       }
     });
-    function setReviewStatus(message,isError=false){
+    function setReviewStatus(message,isRed=false){
       reviewStatus.dataset.sourceText=message;
       reviewStatus.textContent=translateText(message);
-      reviewStatus.style.color=isError?'#8d2b1d':'';
+      reviewStatus.style.color=isRed?'#8d2b1d':'';
     }
     function renderReviews(reviews){
       reviewsList.replaceChildren();
@@ -1682,7 +1682,7 @@
         const result=await response.json().catch(()=>({}));
         if(!response.ok||!result.ok)throw new Error(result.error||'Nu am putut trimite recenzia.');
         reviewForm.reset();
-        setReviewStatus('Recenzia a fost trimisă. Va apărea după aprobare.');
+        setReviewStatus('Recenzia a fost trimisă. Va apărea după aprobare.',true);
       }catch(error){
         setReviewStatus(error.message||'Nu am putut trimite recenzia.',true);
       }finally{
