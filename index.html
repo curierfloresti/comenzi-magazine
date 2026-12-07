@@ -504,6 +504,7 @@
       'Introduceți florile sau buchetul dorit.':'Укажите, какие цветы или букет вы хотите.',
       'Pentru comanda de flori, sună curierul la tel.':'Чтобы заказать цветы, позвоните курьеру по телефону.',
       'Șampanie și băuturi alcoolice':'Шампанское и алкогольные напитки',
+      'Șampanie și băuturi':'Шампанское и напитки',
       'Băuturi alcoolice la comandă':'Алкогольные напитки под заказ',
       'Ce băutură dorești?':'Какой напиток вы хотите?',
       'Scrie tipul și denumirea băuturii dorite.':'Укажите тип и название напитка.',
@@ -685,7 +686,7 @@
       return `${new Intl.NumberFormat(currentLanguage==='ru'?'ru-MD':'ro-MD',{minimumFractionDigits:Number.isInteger(price)?0:2,maximumFractionDigits:2}).format(price)} ${currency}`;
     };
     function translateProductName(name){return name;}
-    const translateStoreName=store=>store;
+    const translateStoreName=store=>store==='Șampanie și băuturi alcoolice'?translateText(store):store;
     const languageButtons=document.querySelectorAll('[data-language]');
     languageButtons.forEach(button=>button.addEventListener('click',()=>setLanguage(button.dataset.language)));
     const pullRefreshIndicator=document.getElementById('pull-refresh'),pullRefreshLabel=document.getElementById('pull-refresh-label'),pullRefreshThreshold=78;
