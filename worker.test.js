@@ -207,7 +207,7 @@ test('issues a separate review token for each order accepted by Telegram', async
   assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(second.reviewToken), { type: 'json' })).status, 'available');
 });
 
-test('accepts the new Pensiunea Iepuraș and Spital delivery fees', async t => {
+test('accepts the new Pensiunea La Epuraș and Spital delivery fees', async t => {
   const env = createEnv();
   env.TELEGRAM_BOT_TOKEN = 'test-token';
   env.TELEGRAM_CHAT_ID = 'test-chat';
@@ -220,7 +220,7 @@ test('accepts the new Pensiunea Iepuraș and Spital delivery fees', async t => {
     orders: [{ store: 'Farmacie', items: 'Medicament' }],
   };
 
-  for (const [locality, deliveryFee] of [['Pensiunea Iepuraș', 85], ['Spital', 55]]) {
+  for (const [locality, deliveryFee] of [['Pensiunea La Epuraș', 85], ['Spital', 55]]) {
     const response = await worker.fetch(makeRequest('/', {
       method: 'POST',
       body: { ...baseOrder, locality, deliveryFee },
