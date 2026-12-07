@@ -187,10 +187,10 @@ test('issues a separate review token for each order accepted by Telegram', async
   const body = {
     name: 'Ana',
     phone: '060123456',
-    locality: 'Florești',
+    locality: 'Gvozdova',
     street: 'Strada 1',
     details: '',
-    deliveryFee: 50,
+    deliveryFee: 90,
     orders: [{ store: 'Farmacie', items: 'Medicament' }],
   };
 
