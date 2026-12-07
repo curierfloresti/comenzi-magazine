@@ -207,6 +207,28 @@ test('issues a separate review token for each order accepted by Telegram', async
   assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(second.reviewToken), { type: 'json' })).status, 'available');
 });
 
+test('accepts the new Pensiunea Iepuraș and Spital delivery fees', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const baseOrder = {
+    name: 'Ana',
+    phone: '060123456',
+    street: 'Strada 1',
+    details: '',
+    orders: [{ store: 'Farmacie', items: 'Medicament' }],
+  };
+
+  for (const [locality, deliveryFee] of [['Pensiunea Iepuraș', 85], ['Spital', 55]]) {
+    const response = await worker.fetch(makeRequest('/', {
+      method: 'POST',
+      body: { ...baseOrder, locality, deliveryFee },
+    }), env);
+    assert.equal(response.status, 200, `${locality} should accept a ${deliveryFee} lei fee`);
+  }
+});
+
 test('removes review eligibility when Telegram rejects the order', async t => {
   const env = createEnv();
   env.TELEGRAM_BOT_TOKEN = 'test-token';
