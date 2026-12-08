@@ -28,10 +28,14 @@ class MemoryKV {
     this.metadata.delete(key);
   }
 
-  async list({ prefix, limit }) {
+  async list({ prefix, limit, cursor }) {
+    const entries = [...this.values.keys()].filter(key => key.startsWith(prefix)).sort();
+    const start = cursor ? Number(cursor) : 0;
+    const names = entries.slice(start, start + limit);
     return {
-      keys: [...this.values.keys()].filter(key => key.startsWith(prefix)).sort().slice(0, limit)
-        .map(name => ({ name, metadata: this.metadata.get(name) })),
+      keys: names.map(name => ({ name, metadata: this.metadata.get(name) })),
+      list_complete: start + names.length >= entries.length,
+      cursor: start + names.length < entries.length ? String(start + names.length) : undefined,
     };
   }
 }
@@ -71,6 +75,25 @@ function makeRequest(path, { method = 'GET', body, password } = {}) {
 async function readJson(response) {
   return response.json();
 }
+
+test('records each site access and protects total visit statistics', async () => {
+  const env = createEnv();
+  for (let index = 0; index < 1001; index += 1) {
+    await env.ORDERS_STATUS.put(`site-visit:${String(index).padStart(4, '0')}`, '1');
+  }
+
+  const firstVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
+  const secondVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
+  assert.equal(firstVisit.status, 200);
+  assert.equal(secondVisit.status, 200);
+
+  const unauthorized = await worker.fetch(makeRequest('/admin/statistics'), env);
+  assert.equal(unauthorized.status, 401);
+
+  const statistics = await worker.fetch(makeRequest('/admin/statistics', { password: PASSWORD }), env);
+  assert.equal(statistics.status, 200);
+  assert.equal((await readJson(statistics)).visits, 1003);
+});
 
 test('reviews stay private until approved by an authenticated admin', async () => {
   const env = createEnv();

@@ -17,6 +17,9 @@
     button{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:#267ba5;color:#fff;font:700 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
     #controls{margin-top:18px}
+    #statistics{margin:22px 0}
+    #statistics h2{margin:0;font-size:19px}
+    #statistics-result{padding:12px;border-radius:12px;background:#e4f3e8;font-weight:750}
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
@@ -44,6 +47,12 @@
     <section id="controls" hidden>
       <p id="state" role="status"></p>
       <button id="toggle" type="button"></button>
+      <section id="statistics" aria-labelledby="statistics-heading">
+        <h2 id="statistics-heading">Statistica site-ului</h2>
+        <button id="statistics-button" type="button">Vezi accesările</button>
+        <p id="statistics-result" role="status" hidden></p>
+        <p class="note">Se numără fiecare încărcare a paginii principale, inclusiv accesările repetate. Nu se salvează nume sau adrese IP.</p>
+      </section>
       <section id="review-queue" aria-labelledby="review-heading">
         <h2 id="review-heading">Recenzii în așteptare</h2>
         <p id="review-message" class="empty-reviews" role="status">Se încarcă recenziile…</p>
@@ -61,6 +70,8 @@
     const passwordInput=document.getElementById('password');
     const stateLabel=document.getElementById('state');
     const toggleButton=document.getElementById('toggle');
+    const statisticsButton=document.getElementById('statistics-button');
+    const statisticsResult=document.getElementById('statistics-result');
     const message=document.getElementById('message');
     const reviewMessage=document.getElementById('review-message');
     const pendingReviews=document.getElementById('pending-reviews');
@@ -184,6 +195,20 @@
         message.textContent=error.message;
       }finally{
         toggleButton.disabled=false;
+      }
+    });
+
+    statisticsButton.addEventListener('click',async()=>{
+      statisticsButton.disabled=true;
+      statisticsResult.hidden=false;
+      statisticsResult.textContent='Se încarcă statistica…';
+      try{
+        const result=await request('admin/statistics');
+        statisticsResult.textContent=`Accesări înregistrate de la activarea statisticii: ${new Intl.NumberFormat('ro-MD').format(result.visits)}`;
+      }catch(error){
+        statisticsResult.textContent=error.message;
+      }finally{
+        statisticsButton.disabled=false;
       }
     });
 

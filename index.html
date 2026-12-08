@@ -1821,6 +1821,9 @@
         refreshStoreAvailability();
       }catch{}
     }
+    fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
+      .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
+      .catch(error=>console.error('Nu s-a putut înregistra accesarea site-ului:',error));
     refreshOrdersStatus();
     updateStoreCards();setInterval(refreshStoreAvailability,30000);setInterval(refreshOrdersStatus,30000);
     setLanguage(currentLanguage);

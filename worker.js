@@ -2,6 +2,7 @@ const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
 const REVIEWS_PREFIX = 'review:';
 const REVIEW_ORDER_PREFIX = 'review-order:';
+const SITE_VISITS_PREFIX = 'site-visit:';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
@@ -115,6 +116,22 @@ async function listReviews(env, status) {
     .slice(0, 100);
 }
 
+async function countSiteVisits(env) {
+  let total = 0;
+  let cursor;
+  do {
+    const result = await env.ORDERS_STATUS.list({
+      prefix: SITE_VISITS_PREFIX,
+      limit: 1000,
+      ...(cursor ? { cursor } : {}),
+    });
+    total += result.keys.length;
+    cursor = result.list_complete ? undefined : result.cursor;
+    if (!result.list_complete && !cursor) throw new Error('Lista accesărilor este incompletă.');
+  } while (cursor);
+  return total;
+}
+
 function reviewMetadata(review) {
   const { name, rating, speedRating, comment, createdAt, status } = review;
   return { name, rating, speedRating, comment, createdAt, status };
@@ -156,6 +173,15 @@ export default {
         return json(await getOrdersStatus(env), 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut verifica starea comenzilor.' }, 503, origin);
+      }
+    }
+    if (pathname === '/visit' && request.method === 'POST') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea statisticilor nu este configurată.' }, 503, origin);
+      try {
+        await env.ORDERS_STATUS.put(`${SITE_VISITS_PREFIX}${crypto.randomUUID()}`, '1');
+        return json({ ok: true }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut înregistra accesarea.' }, 503, origin);
       }
     }
     if (pathname === '/reviews' && request.method === 'GET') {
@@ -249,6 +275,18 @@ export default {
         return json({ reviews: await listReviews(env, 'pending') }, 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut încărca recenziile în așteptare.' }, 503, origin);
+      }
+    }
+    if (pathname === '/admin/statistics' && request.method === 'GET') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea statisticilor nu este configurată.' }, 503, origin);
+      if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
+      try {
+        return json({ visits: await countSiteVisits(env) }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut încărca statisticile.' }, 503, origin);
       }
     }
     if (pathname.startsWith('/admin/reviews/') && request.method === 'POST') {
