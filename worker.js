@@ -6,6 +6,12 @@ const SITE_VISITS_PREFIX = 'site-visit:';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
+const CHISINAU_DATE_FORMATTER = new Intl.DateTimeFormat('en', {
+  timeZone: 'Europe/Chisinau',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Magazin de flori', 'Șampanie și băuturi alcoolice', 'Samurai Sushi', 'Davidan', 'Casa perfectă și curată'];
 const DELIVERY_FEES = {
   'Florești':50,'Spital':55,'Vărvăreuca':55,'Bobulești':75,'Alexeevca':85,'Gura Camencii':85,'Pensiunea La Iepuraș':85,'Pensiunea La Epuraș':85,'Pensiunea Iepuraș':85,'Mărculești':95,'Lunga':105,'Gura Căinarului':115,'Gvozdova':90,'Cenușa':125,'Roșietici':125,'Ghindești':135,'Prajila':135,'Răduleni Vechi':135,'Rogojeni':135,'Sevirova':145,'Cașunca':165,'Vadeni':155,'Putinești':175,'Ciripcău':185,'Trifănești':185,'Ciutulești':195,'Nicolaevca':205,'Izvoare':225,'Domulgeni':245,'Temeleuți':325,'Ștefănești':345,
@@ -116,20 +122,43 @@ async function listReviews(env, status) {
     .slice(0, 100);
 }
 
-async function countSiteVisits(env) {
-  let total = 0;
+function getChisinauDate(date) {
+  const parts = CHISINAU_DATE_FORMATTER.formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function getSiteVisitPeriods(now) {
+  const today = getChisinauDate(now);
+  const [year, month, day] = today.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const weekStart = new Date(Date.UTC(year, month - 1, day - ((weekday + 6) % 7)))
+    .toISOString().slice(0, 10);
+  return { today, weekStart, month: today.slice(0, 7), year: String(year) };
+}
+
+async function getSiteStatistics(env) {
+  const periods = getSiteVisitPeriods(new Date());
+  const statistics = { day: 0, week: 0, month: 0, year: 0 };
   let cursor;
   do {
     const result = await env.ORDERS_STATUS.list({
-      prefix: SITE_VISITS_PREFIX,
+      prefix: `${SITE_VISITS_PREFIX}${periods.year}-`,
       limit: 1000,
       ...(cursor ? { cursor } : {}),
     });
-    total += result.keys.length;
+    for (const { name } of result.keys) {
+      const localDate = name.slice(SITE_VISITS_PREFIX.length, SITE_VISITS_PREFIX.length + 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(localDate)) continue;
+      if (localDate === periods.today) statistics.day += 1;
+      if (localDate >= periods.weekStart && localDate <= periods.today) statistics.week += 1;
+      if (localDate.startsWith(periods.month)) statistics.month += 1;
+      if (localDate.startsWith(periods.year)) statistics.year += 1;
+    }
     cursor = result.list_complete ? undefined : result.cursor;
     if (!result.list_complete && !cursor) throw new Error('Lista accesărilor este incompletă.');
   } while (cursor);
-  return total;
+  return statistics;
 }
 
 function reviewMetadata(review) {
@@ -178,7 +207,10 @@ export default {
     if (pathname === '/visit' && request.method === 'POST') {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea statisticilor nu este configurată.' }, 503, origin);
       try {
-        await env.ORDERS_STATUS.put(`${SITE_VISITS_PREFIX}${crypto.randomUUID()}`, '1');
+        const visitDate = getChisinauDate(new Date());
+        await env.ORDERS_STATUS.put(`${SITE_VISITS_PREFIX}${visitDate}:${crypto.randomUUID()}`, '1', {
+          expirationTtl: 400 * 24 * 60 * 60,
+        });
         return json({ ok: true }, 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut înregistra accesarea.' }, 503, origin);
@@ -284,7 +316,7 @@ export default {
       }
       if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
       try {
-        return json({ visits: await countSiteVisits(env) }, 200, origin);
+        return json(await getSiteStatistics(env), 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut încărca statisticile.' }, 503, origin);
       }

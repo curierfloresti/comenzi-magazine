@@ -76,11 +76,19 @@ async function readJson(response) {
   return response.json();
 }
 
-test('records each site access and protects total visit statistics', async () => {
+test('records each site access and protects daily, weekly, monthly, and yearly statistics', async () => {
   const env = createEnv();
+  const dateParts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Chisinau',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const currentDate = `${dateParts.find(part => part.type === 'year').value}-${dateParts.find(part => part.type === 'month').value}-${dateParts.find(part => part.type === 'day').value}`;
   for (let index = 0; index < 1001; index += 1) {
-    await env.ORDERS_STATUS.put(`site-visit:${String(index).padStart(4, '0')}`, '1');
+    await env.ORDERS_STATUS.put(`site-visit:${currentDate}:${String(index).padStart(4, '0')}`, '1');
   }
+  await env.ORDERS_STATUS.put('site-visit:2000-01-01:older-visit', '1');
 
   const firstVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
   const secondVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
@@ -92,7 +100,7 @@ test('records each site access and protects total visit statistics', async () =>
 
   const statistics = await worker.fetch(makeRequest('/admin/statistics', { password: PASSWORD }), env);
   assert.equal(statistics.status, 200);
-  assert.equal((await readJson(statistics)).visits, 1003);
+  assert.deepEqual(await readJson(statistics), { day: 1003, week: 1003, month: 1003, year: 1003 });
 });
 
 test('reviews stay private until approved by an authenticated admin', async () => {
