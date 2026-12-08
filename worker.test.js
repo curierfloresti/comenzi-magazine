@@ -280,6 +280,40 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   assert.match(telegramMessages.at(-1), /include bonusul pentru a cincea comandă: 20 lei/u);
 });
 
+test('promo codes can apply only to every order or only to every fifth order', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos = [
+    { code: 'FIFTH', enabled: true, discount: 0, reward: 20 },
+    { code: 'EVERY', enabled: true, discount: 10, reward: 0 },
+  ];
+  assert.equal((await worker.fetch(makeRequest('/admin/settings', { method: 'POST', password: PASSWORD, body: settings }), env)).status, 200);
+  for (const [code, discount, message] of [
+    ['FIFTH', 0, 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.'],
+    ['EVERY', 10, ''],
+  ]) {
+    const response = await worker.fetch(makeRequest('/promo/validate', { method: 'POST', body: { code, phone: '060123456' } }), env);
+    assert.deepEqual(await readJson(response), { ok: true, code, discount, loyaltyMessage: message });
+    for (let index = 1; index <= 6; index += 1) {
+      const body = {
+        name: 'Ana', phone: '060123456', locality: 'Florești', street: 'Strada 1', details: '',
+        deliveryFee: 50 - discount, promoCode: code,
+        orders: [{ store: 'Samurai Sushi', items: 'Sushi — 100 lei' }],
+      };
+      const order = await worker.fetch(makeRequest('/', { method: 'POST', body }), env);
+      assert.equal(order.status, 200);
+      const result = await readJson(order);
+      assert.equal(result.deliveryDiscount, code === 'FIFTH' && index === 5 ? 20 : discount);
+      assert.equal(result.loyaltyBonus, code === 'FIFTH' && index === 5 ? 20 : 0);
+    }
+  }
+  settings.promos.push({ code: 'NONE', enabled: true, discount: 0, reward: 0 });
+  assert.equal((await worker.fetch(makeRequest('/admin/settings', { method: 'POST', password: PASSWORD, body: settings }), env)).status, 400);
+});
+
 test('reviews stay private until approved by an authenticated admin', async () => {
   const env = createEnv();
   const orderToken = await seedReviewOrder(env);

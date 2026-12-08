@@ -424,6 +424,7 @@
       'Nu am putut verifica acest cod promoțional.':'Не удалось проверить этот промокод.',
       'cod promoțional':'промокод',
       'Cod aplicat: reducere':'Промокод применён: скидка',
+      'Cod aplicat. Reducerea la fiecare a cincea comandă se verifică la trimiterea comenzii.':'Промокод применён. Скидка на каждый пятый заказ проверяется при отправке заказа.',
       'lei la livrare':'леев на доставку',
       'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.':'Бонус за каждый пятый заказ проверяется при отправке заказа.',
       'Nu am putut salva progresul codului; contactează curierul.':'Не удалось сохранить прогресс промокода; свяжитесь с курьером.',
@@ -719,9 +720,15 @@
         :'Comanda a fost trimisă, dar accesul pentru recenzie nu s-a putut salva.';
       const parts=[translateText(base)];
       if(result.promo){
-        parts.push(currentLanguage==='ru'
-          ?`Промокод ${result.promo.code} снизил стоимость доставки на ${result.promo.discount} леев.`
-          :`Codul ${result.promo.code} a redus livrarea cu ${result.promo.discount} lei.`);
+        if(result.promo.discount){
+          parts.push(currentLanguage==='ru'
+            ?`Промокод ${result.promo.code} снизил стоимость доставки на ${result.promo.discount} леев.`
+            :`Codul ${result.promo.code} a redus livrarea cu ${result.promo.discount} lei.`);
+        }else{
+          parts.push(currentLanguage==='ru'
+            ?`Промокод ${result.promo.code} применён; стоимость доставки не уменьшилась.`
+            :`Codul ${result.promo.code} a fost aplicat; costul livrării nu s-a redus.`);
+        }
         if(result.promo.loyaltyBonus){
           parts.push(currentLanguage==='ru'
             ?`Бонус за лояльность добавил ${result.promo.loyaltyBonus} леев.`
@@ -1645,12 +1652,14 @@
         });
         const result=await response.json().catch(()=>({}));
         if(!response.ok||result.ok!==true)throw new Error(result.error||translateText('Nu s-a putut verifica codul promoțional.'));
-        if(!Number.isInteger(result.discount)||result.discount<5||result.discount>50)throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
+        if(![0,5,10,20,30,40,50].includes(result.discount))throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
         activePromo={code:result.code,discount:result.discount};
         promoCodeInput.value=result.code;
-        promoMessage.textContent=currentLanguage==='ru'
-          ?`Промокод применён: скидка ${result.discount} леев на доставку. ${translateText(result.loyaltyMessage)}`
-          :`${translateText('Cod aplicat: reducere')} ${result.discount} ${translateText('lei la livrare')}. ${translateText(result.loyaltyMessage)}`;
+        promoMessage.textContent=result.discount===0
+          ?translateText('Cod aplicat. Reducerea la fiecare a cincea comandă se verifică la trimiterea comenzii.')
+          :currentLanguage==='ru'
+            ?`Промокод применён: скидка ${result.discount} леев на доставку.${result.loyaltyMessage?` ${translateText(result.loyaltyMessage)}`:''}`
+            :`${translateText('Cod aplicat: reducere')} ${result.discount} ${translateText('lei la livrare')}.${result.loyaltyMessage?` ${translateText(result.loyaltyMessage)}`:''}`;
         updateDeliveryPrice();
       }catch(error){
         activePromo=null;

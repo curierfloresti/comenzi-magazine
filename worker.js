@@ -30,8 +30,8 @@ const DEFAULT_STORE_SETTINGS = {
   'Davidan': { enabled: true, opening: '09:00', closing: '17:00' },
   'Casa perfectă și curată': { enabled: true, opening: '09:00', closing: '19:00' },
 };
-const PROMO_DISCOUNTS = [5, 10, 20, 30, 40, 50];
-const PROMO_REWARDS = [10, 20, 30, 40, 50];
+const PROMO_DISCOUNTS = [0, 5, 10, 20, 30, 40, 50];
+const PROMO_REWARDS = [0, 10, 20, 30, 40, 50];
 
 function validateAdminSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
@@ -71,7 +71,8 @@ function validateAdminSettings(value) {
       || !/^[A-Z0-9_-]{3,32}$/u.test(promo.code.trim().toUpperCase())
       || typeof promo.enabled !== 'boolean'
       || !PROMO_DISCOUNTS.includes(promo.discount)
-      || !PROMO_REWARDS.includes(promo.reward)) {
+      || !PROMO_REWARDS.includes(promo.reward)
+      || (promo.discount === 0 && promo.reward === 0)) {
       throw new Error('Verifică codurile promoționale și reducerile alese.');
     }
     const code = promo.code.trim().toUpperCase();
@@ -406,7 +407,7 @@ export default {
           ok: true,
           code: promo.code,
           discount: promo.discount,
-          loyaltyMessage: 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.',
+          loyaltyMessage: promo.reward ? 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.' : '',
         }, 200, origin);
       } catch (error) {
         return json({ ok: false, error: error.message || 'Nu am putut verifica codul promoțional.' }, 400, origin);
