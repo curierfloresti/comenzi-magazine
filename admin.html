@@ -9,7 +9,7 @@
   <style>
     *{box-sizing:border-box}
     body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#edf4fa;color:#19334b;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    main{width:min(100%,440px);padding:26px;border:1px solid #fff;border-radius:22px;background:#ffffffd9;box-shadow:0 18px 50px #19334b1a}
+    main{width:min(100%,720px);padding:26px;border:1px solid #fff;border-radius:22px;background:#ffffffd9;box-shadow:0 18px 50px #19334b1a}
     h1{margin:0 0 8px;font-size:26px}
     p{line-height:1.5}
     label{display:grid;gap:8px;margin-top:20px;font-weight:700}
@@ -21,6 +21,19 @@
     #statistics h2{margin:0;font-size:19px}
     #statistics-result{padding:12px;border-radius:12px;background:#e4f3e8;font-weight:750}
     #statistics-result p{margin:6px 0}
+    #site-settings{display:grid;gap:14px;margin:22px 0}
+    #site-settings h2{margin:0}
+    .settings-group{display:grid;gap:10px;padding:14px;border:1px solid #d5e0e5;border-radius:14px;background:#fff}
+    .settings-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;align-items:center;gap:8px}
+    .settings-row input,.store-setting input,.settings-group textarea{margin:0}
+    .settings-row button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
+    .store-setting{display:grid;grid-template-columns:minmax(140px,1fr) auto 100px 100px;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #edf1f4}
+    .store-setting label{display:flex;align-items:center;gap:6px;margin:0}
+    .store-setting input[type=checkbox]{width:20px;height:20px}
+    .store-setting input[type=time]{padding:9px}
+    .settings-group textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
+    #settings-message{min-height:20px;margin:0;color:#5e7387}
+    @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:1fr 1fr}.store-setting strong{grid-column:1/-1}}
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
@@ -52,7 +65,25 @@
         <h2 id="statistics-heading">Statistica site-ului</h2>
         <button id="statistics-button" type="button">Vezi accesările</button>
         <div id="statistics-result" role="status" hidden></div>
-        <p class="note">Se numără fiecare încărcare a paginii principale, inclusiv accesările repetate. Perioadele folosesc ora Moldovei. Nu se salvează nume sau adrese IP.</p>
+        <p class="note">Vizitele și comenzile sunt numărate anonim, după ora Moldovei. Valorile de plată includ livrarea și exclud comenzile cu prețuri lipsă. Evenimentele se păstrează 400 de zile, fără nume sau adrese IP.</p>
+      </section>
+      <section id="site-settings" aria-labelledby="settings-heading">
+        <h2 id="settings-heading">Setările site-ului</h2>
+        <fieldset class="settings-group">
+          <legend>Tarife și localități</legend>
+          <div id="delivery-fees"></div>
+          <button id="add-locality" type="button">Adaugă localitate</button>
+        </fieldset>
+        <fieldset class="settings-group">
+          <legend>Program și disponibilitatea magazinelor</legend>
+          <p class="note">Programul setat se repetă zilnic, după ora Moldovei. Lasă orele necompletate dacă magazinul nu are program fix.</p>
+          <div id="store-settings"></div>
+        </fieldset>
+        <label class="settings-group" for="announcement">Anunț temporar pe site
+          <textarea id="announcement" maxlength="280" placeholder="Lasă gol pentru a ascunde anunțul"></textarea>
+        </label>
+        <button id="save-settings" type="button">Salvează setările</button>
+        <p id="settings-message" role="status"></p>
       </section>
       <section id="review-queue" aria-labelledby="review-heading">
         <h2 id="review-heading">Recenzii în așteptare</h2>
@@ -73,11 +104,16 @@
     const toggleButton=document.getElementById('toggle');
     const statisticsButton=document.getElementById('statistics-button');
     const statisticsResult=document.getElementById('statistics-result');
+    const deliveryFees=document.getElementById('delivery-fees');
+    const storeSettings=document.getElementById('store-settings');
+    const announcementInput=document.getElementById('announcement');
+    const settingsMessage=document.getElementById('settings-message');
     const message=document.getElementById('message');
     const reviewMessage=document.getElementById('review-message');
     const pendingReviews=document.getElementById('pending-reviews');
     let password='';
     let isClosed=false;
+    let settingsStores=[];
 
     async function request(path,options={}){
       const response=await fetch(new URL(path,API),{
@@ -173,6 +209,7 @@
         render(await request('status'));
         login.hidden=true;
         await refreshPendingReviews();
+        await loadSettings();
       }catch(error){
         password='';
         passwordInput.value='';
@@ -210,17 +247,146 @@
           ['week','Săptămâna aceasta'],
           ['month','Luna aceasta'],
           ['year','Anul acesta'],
+          ['ordersDay','Comenzi astăzi'],
+          ['ordersWeek','Comenzi săptămâna aceasta'],
+          ['ordersMonth','Comenzi luna aceasta'],
+          ['ordersYear','Comenzi anul acesta'],
         ];
-        if(periods.some(([key])=>!Number.isInteger(result[key])||result[key]<0))throw new Error('Statisticile primite nu sunt valide.');
-        statisticsResult.replaceChildren(...periods.map(([key,label])=>{
+        if(periods.some(([key])=>!Number.isInteger(result[key])||result[key]<0)
+          ||['salesDayCents','salesWeekCents','salesMonthCents','salesYearCents'].some(key=>!Number.isSafeInteger(result[key])||result[key]<0)
+          ||!Number.isInteger(result.approvedReviews)||result.approvedReviews<0
+          ||(result.averageRating!==null&&(!Number.isFinite(result.averageRating)||result.averageRating<1||result.averageRating>5)))throw new Error('Statisticile primite nu sunt valide.');
+        const lines=periods.map(([key,label])=>{
           const line=document.createElement('p');
           line.textContent=`${label}: ${new Intl.NumberFormat('ro-MD').format(result[key])}`;
           return line;
-        }));
+        });
+        const reviews=document.createElement('p');
+        reviews.textContent=`Recenzii aprobate: ${new Intl.NumberFormat('ro-MD').format(result.approvedReviews)} · Media: ${result.averageRating===null?'—':`${new Intl.NumberFormat('ro-MD',{maximumFractionDigits:2}).format(result.averageRating)} / 5`}`;
+        const sales=[
+          ['salesDayCents','Valoare de plată confirmată astăzi'],
+          ['salesWeekCents','Valoare de plată confirmată săptămâna aceasta'],
+          ['salesMonthCents','Valoare de plată confirmată luna aceasta'],
+          ['salesYearCents','Valoare de plată confirmată anul acesta'],
+        ].map(([key,label])=>{
+          const line=document.createElement('p');
+          line.textContent=`${label}: ${new Intl.NumberFormat('ro-MD',{minimumFractionDigits:0,maximumFractionDigits:2}).format(result[key]/100)} lei`;
+          return line;
+        });
+        statisticsResult.replaceChildren(...lines,reviews,...sales);
       }catch(error){
         statisticsResult.replaceChildren(document.createTextNode(error.message));
       }finally{
         statisticsButton.disabled=false;
+      }
+    });
+
+    function renderSettings(settings){
+      deliveryFees.replaceChildren();
+      for(const [locality,fee] of Object.entries(settings.deliveryFees)){
+        const row=document.createElement('div');
+        row.className='settings-row';
+        const name=document.createElement('input');
+        name.type='text';
+        name.maxLength=80;
+        name.required=true;
+        name.value=locality;
+        name.setAttribute('aria-label','Numele localității');
+        const amount=document.createElement('input');
+        amount.type='number';
+        amount.min='0';
+        amount.max='2000';
+        amount.step='1';
+        amount.required=true;
+        amount.value=fee;
+        amount.setAttribute('aria-label',`Tarif pentru ${locality}`);
+        const remove=document.createElement('button');
+        remove.type='button';
+        remove.textContent='Șterge';
+        remove.setAttribute('aria-label',`Șterge localitatea ${locality}`);
+        remove.addEventListener('click',()=>row.remove());
+        row.append(name,amount,remove);
+        deliveryFees.append(row);
+      }
+      settingsStores=Object.entries(settings.stores);
+      storeSettings.replaceChildren(...settingsStores.map(([store,setting])=>{
+        const row=document.createElement('div');
+        row.className='store-setting';
+        const name=document.createElement('strong');
+        name.textContent=store;
+        const enabledLabel=document.createElement('label');
+        const enabled=document.createElement('input');
+        enabled.type='checkbox';
+        enabled.checked=setting.enabled;
+        enabled.dataset.storeEnabled='';
+        enabledLabel.append(enabled,document.createTextNode('Disponibil'));
+        const opening=document.createElement('input');
+        opening.type='time';
+        opening.value=setting.opening;
+        opening.dataset.storeOpening='';
+        opening.setAttribute('aria-label',`Deschiderea ${store}`);
+        const closing=document.createElement('input');
+        closing.type='time';
+        closing.value=setting.closing;
+        closing.dataset.storeClosing='';
+        closing.setAttribute('aria-label',`Închiderea ${store}`);
+        row.append(name,enabledLabel,opening,closing);
+        row.dataset.store=store;
+        return row;
+      }));
+      announcementInput.value=settings.announcement;
+    }
+
+    async function loadSettings(){
+      settingsMessage.textContent='Se încarcă setările…';
+      try{
+        renderSettings(await request('admin/settings'));
+        settingsMessage.textContent='';
+      }catch(error){
+        settingsMessage.textContent=error.message;
+      }
+    }
+
+    document.getElementById('add-locality').addEventListener('click',()=>{
+      const current={};
+      for(const row of deliveryFees.children){
+        current[row.children[0].value]=Number(row.children[1].value);
+      }
+      current[`Localitate ${Object.keys(current).length+1}`]=0;
+      renderSettings({deliveryFees:current,stores:Object.fromEntries(settingsStores),announcement:announcementInput.value});
+      deliveryFees.lastElementChild?.children[0].focus();
+    });
+
+    document.getElementById('save-settings').addEventListener('click',async()=>{
+      const saveButton=document.getElementById('save-settings');
+      saveButton.disabled=true;
+      settingsMessage.textContent='Se salvează setările…';
+      try{
+        const nextFees={};
+        for(const row of deliveryFees.children){
+          const locality=row.children[0].value.trim();
+          if(!locality||!row.children[1].value.trim()||Object.hasOwn(nextFees,locality))throw new Error('Completează un nume și un tarif pentru fiecare localitate.');
+          nextFees[locality]=Number(row.children[1].value);
+        }
+        const nextStores={};
+        for(const row of storeSettings.children){
+          nextStores[row.dataset.store]={
+            enabled:row.querySelector('[data-store-enabled]').checked,
+            opening:row.querySelector('[data-store-opening]').value,
+            closing:row.querySelector('[data-store-closing]').value,
+          };
+        }
+        const saved=await request('admin/settings',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({deliveryFees:nextFees,stores:nextStores,announcement:announcementInput.value}),
+        });
+        renderSettings(saved);
+        settingsMessage.textContent='Setările au fost salvate.';
+      }catch(error){
+        settingsMessage.textContent=error.message;
+      }finally{
+        saveButton.disabled=false;
       }
     });
 

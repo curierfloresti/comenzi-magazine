@@ -1,8 +1,10 @@
 const ALLOWED_ORIGIN = 'https://curierfloresti.github.io';
 const ORDERS_STATUS_KEY = 'orders';
+const ADMIN_SETTINGS_KEY = 'admin-settings';
 const REVIEWS_PREFIX = 'review:';
 const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
+const SITE_ORDERS_PREFIX = 'site-order:';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
@@ -16,6 +18,94 @@ const ALLOWED_STORES = ['Bravo', 'Amore Sushi', 'Panda', 'Farmacie', 'Magazin de
 const DELIVERY_FEES = {
   'Florești':50,'Spital':55,'Vărvăreuca':55,'Bobulești':75,'Alexeevca':85,'Gura Camencii':85,'Pensiunea La Iepuraș':85,'Pensiunea La Epuraș':85,'Pensiunea Iepuraș':85,'Mărculești':95,'Lunga':105,'Gura Căinarului':115,'Gvozdova':90,'Cenușa':125,'Roșietici':125,'Ghindești':135,'Prajila':135,'Răduleni Vechi':135,'Rogojeni':135,'Sevirova':145,'Cașunca':165,'Vadeni':155,'Putinești':175,'Ciripcău':185,'Trifănești':185,'Ciutulești':195,'Nicolaevca':205,'Izvoare':225,'Domulgeni':245,'Temeleuți':325,'Ștefănești':345,
 };
+const DEFAULT_STORE_SETTINGS = {
+  'Bravo': { enabled: true, opening: '09:00', closing: '20:00' },
+  'Amore Sushi': { enabled: true, opening: '11:00', closing: '22:00' },
+  'Panda': { enabled: true, opening: '09:00', closing: '22:00' },
+  'Farmacie': { enabled: true, opening: '09:00', closing: '19:30' },
+  'Magazin de flori': { enabled: true, opening: '09:00', closing: '20:00' },
+  'Șampanie și băuturi alcoolice': { enabled: true, opening: '09:00', closing: '22:00' },
+  'Samurai Sushi': { enabled: true, opening: '', closing: '' },
+  'Davidan': { enabled: true, opening: '09:00', closing: '17:00' },
+  'Casa perfectă și curată': { enabled: true, opening: '09:00', closing: '19:00' },
+};
+
+function validateAdminSettings(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)
+    || !value.deliveryFees || typeof value.deliveryFees !== 'object' || Array.isArray(value.deliveryFees)
+    || !value.stores || typeof value.stores !== 'object' || Array.isArray(value.stores)
+    || typeof value.announcement !== 'string' || value.announcement.length > 280
+    || Object.keys(value.stores).length !== ALLOWED_STORES.length
+    || Object.keys(value.stores).some(store => !ALLOWED_STORES.includes(store))
+    || Object.keys(value.deliveryFees).length < 1 || Object.keys(value.deliveryFees).length > 100) {
+    throw new Error('Configurările de administrare nu sunt valide.');
+  }
+  const deliveryFees = {};
+  for (const [locality, fee] of Object.entries(value.deliveryFees)) {
+    if (!locality.trim() || locality.length > 80 || Object.hasOwn(deliveryFees, locality.trim())
+      || !Number.isInteger(fee) || fee < 0 || fee > 2000) {
+      throw new Error('Verifică localitățile și tarifele de livrare.');
+    }
+    deliveryFees[locality.trim()] = fee;
+  }
+  const stores = {};
+  for (const store of ALLOWED_STORES) {
+    const setting = value.stores[store];
+    if (!setting || typeof setting.enabled !== 'boolean'
+      || typeof setting.opening !== 'string' || typeof setting.closing !== 'string'
+      || !((setting.opening === '' && setting.closing === '')
+        || (/^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(setting.opening)
+          && /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(setting.closing)
+          && setting.opening < setting.closing))) {
+      throw new Error(`Verifică programul magazinului ${store}.`);
+    }
+    stores[store] = { enabled: setting.enabled, opening: setting.opening, closing: setting.closing };
+  }
+  return { announcement: value.announcement.trim(), deliveryFees, stores };
+}
+
+async function getAdminSettings(env) {
+  const saved = await env.ORDERS_STATUS.get(ADMIN_SETTINGS_KEY, { type: 'json' });
+  if (saved === null) {
+    return validateAdminSettings({
+      announcement: '',
+      deliveryFees: DELIVERY_FEES,
+      stores: DEFAULT_STORE_SETTINGS,
+    });
+  }
+  return validateAdminSettings(saved);
+}
+
+function minuteOfChisinauDay(date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Chisinau',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return Number(values.hour) * 60 + Number(values.minute);
+}
+
+function isStoreAvailable(settings, store, date = new Date()) {
+  const setting = settings.stores[store];
+  if (!setting?.enabled) return false;
+  if (!setting.opening) return true;
+  const [openingHour, openingMinute] = setting.opening.split(':').map(Number);
+  const [closingHour, closingMinute] = setting.closing.split(':').map(Number);
+  const minute = minuteOfChisinauDay(date);
+  return minute >= openingHour * 60 + openingMinute && minute < closingHour * 60 + closingMinute;
+}
+
+async function listPrefixedKeys(env, prefix, visit) {
+  let cursor;
+  do {
+    const result = await env.ORDERS_STATUS.list({ prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+    for (const key of result.keys) visit(key);
+    cursor = result.list_complete ? undefined : result.cursor;
+    if (!result.list_complete && !cursor) throw new Error('Lista statisticilor este incompletă.');
+  } while (cursor);
+}
 function parseAmount(value) {
   const amount = Number(value.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'));
   return Number.isFinite(amount) ? Math.round(amount * 100) : null;
@@ -139,25 +229,53 @@ function getSiteVisitPeriods(now) {
 
 async function getSiteStatistics(env) {
   const periods = getSiteVisitPeriods(new Date());
-  const statistics = { day: 0, week: 0, month: 0, year: 0 };
-  let cursor;
-  do {
-    const result = await env.ORDERS_STATUS.list({
-      prefix: `${SITE_VISITS_PREFIX}${periods.year}-`,
-      limit: 1000,
-      ...(cursor ? { cursor } : {}),
-    });
-    for (const { name } of result.keys) {
+  const statistics = {
+    day: 0, week: 0, month: 0, year: 0,
+    ordersDay: 0, ordersWeek: 0, ordersMonth: 0, ordersYear: 0,
+    salesDayCents: 0, salesWeekCents: 0, salesMonthCents: 0, salesYearCents: 0,
+    approvedReviews: 0, averageRating: null,
+  };
+  const years = [periods.year];
+  if (periods.weekStart.slice(0, 4) !== periods.year) years.push(periods.weekStart.slice(0, 4));
+  for (const year of years) {
+    await listPrefixedKeys(env, `${SITE_VISITS_PREFIX}${year}-`, ({ name }) => {
       const localDate = name.slice(SITE_VISITS_PREFIX.length, SITE_VISITS_PREFIX.length + 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/u.test(localDate)) continue;
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(localDate)) return;
       if (localDate === periods.today) statistics.day += 1;
       if (localDate >= periods.weekStart && localDate <= periods.today) statistics.week += 1;
       if (localDate.startsWith(periods.month)) statistics.month += 1;
       if (localDate.startsWith(periods.year)) statistics.year += 1;
+    });
+    await listPrefixedKeys(env, `${SITE_ORDERS_PREFIX}${year}-`, ({ name, metadata }) => {
+      const localDate = name.slice(SITE_ORDERS_PREFIX.length, SITE_ORDERS_PREFIX.length + 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(localDate)) return;
+      const isDay = localDate === periods.today;
+      const isWeek = localDate >= periods.weekStart && localDate <= periods.today;
+      const isMonth = localDate.startsWith(periods.month);
+      const isYear = localDate.startsWith(periods.year);
+      if (isDay) statistics.ordersDay += 1;
+      if (isWeek) statistics.ordersWeek += 1;
+      if (isMonth) statistics.ordersMonth += 1;
+      if (isYear) statistics.ordersYear += 1;
+      if (Number.isSafeInteger(metadata?.totalCents) && metadata.totalCents >= 0) {
+        if (isDay) statistics.salesDayCents += metadata.totalCents;
+        if (isWeek) statistics.salesWeekCents += metadata.totalCents;
+        if (isMonth) statistics.salesMonthCents += metadata.totalCents;
+        if (isYear) statistics.salesYearCents += metadata.totalCents;
+      }
+    });
+  }
+  let ratingTotal = 0;
+  await listPrefixedKeys(env, REVIEWS_PREFIX, ({ metadata }) => {
+    if (metadata?.status !== 'approved') return;
+    statistics.approvedReviews += 1;
+    if (Number.isInteger(metadata.rating) && metadata.rating >= 1 && metadata.rating <= 5) {
+      ratingTotal += metadata.rating;
     }
-    cursor = result.list_complete ? undefined : result.cursor;
-    if (!result.list_complete && !cursor) throw new Error('Lista accesărilor este incompletă.');
-  } while (cursor);
+  });
+  if (statistics.approvedReviews) {
+    statistics.averageRating = Math.round(ratingTotal / statistics.approvedReviews * 100) / 100;
+  }
   return statistics;
 }
 
@@ -202,6 +320,14 @@ export default {
         return json(await getOrdersStatus(env), 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut verifica starea comenzilor.' }, 503, origin);
+      }
+    }
+    if (pathname === '/config' && request.method === 'GET') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea configurărilor nu este disponibilă.' }, 503, origin);
+      try {
+        return json(await getAdminSettings(env), 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut încărca setările site-ului.' }, 503, origin);
       }
     }
     if (pathname === '/visit' && request.method === 'POST') {
@@ -321,6 +447,32 @@ export default {
         return json({ ok: false, error: 'Nu am putut încărca statisticile.' }, 503, origin);
       }
     }
+    if (pathname === '/admin/settings' && (request.method === 'GET' || request.method === 'POST')) {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea configurărilor nu este disponibilă.' }, 503, origin);
+      if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
+      if (request.method === 'GET') {
+        try {
+          return json(await getAdminSettings(env), 200, origin);
+        } catch {
+          return json({ ok: false, error: 'Nu am putut încărca setările site-ului.' }, 503, origin);
+        }
+      }
+      let update;
+      try {
+        update = validateAdminSettings(await request.json());
+      } catch (error) {
+        return json({ ok: false, error: error.message || 'Setările site-ului nu sunt valide.' }, 400, origin);
+      }
+      try {
+        await env.ORDERS_STATUS.put(ADMIN_SETTINGS_KEY, JSON.stringify(update));
+        return json(update, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut salva setările site-ului.' }, 503, origin);
+      }
+    }
     if (pathname.startsWith('/admin/reviews/') && request.method === 'POST') {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);
       if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
@@ -388,6 +540,12 @@ export default {
     if (pathname !== '/') return json({ ok: false, error: 'Rută negăsită.' }, 404, origin);
     if (request.method !== 'POST') return json({ ok: false, error: 'Metodă nepermisă.' }, 405, origin);
     if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea stării comenzilor nu este configurată.' }, 503, origin);
+    let settings;
+    try {
+      settings = await getAdminSettings(env);
+    } catch {
+      return json({ ok: false, error: 'Nu am putut verifica setările de livrare.' }, 503, origin);
+    }
     try {
       const status = await getOrdersStatus(env);
       if (status.closed) return json({ ok: false, error: status.message }, 503, origin);
@@ -422,7 +580,7 @@ export default {
       return json({ ok: false, error: 'Verifică datele formularului și încearcă din nou.' }, 400, origin);
     }
 
-    const baseFee = DELIVERY_FEES[order.locality];
+    const baseFee = settings.deliveryFees[order.locality];
     if (baseFee === undefined) {
       return json({ ok: false, error: 'Localitatea sau prețul livrării nu este valid.' }, 400, origin);
     }
@@ -443,6 +601,10 @@ export default {
         return json({ ok: false, error: 'Verifică magazinele și produsele introduse.' }, 400, origin);
       }
       seenStores.add(entry.store);
+    }
+    const closedStore = orders.find(entry => !isStoreAvailable(settings, entry.store));
+    if (closedStore) {
+      return json({ ok: false, error: `Magazinul ${closedStore.store} este închis momentan.` }, 409, origin);
     }
 
     const storeSurcharge = Math.max(0, orders.length - 1) * 10;
@@ -517,6 +679,17 @@ export default {
       await discardReviewOrderToken(env, reviewOrderKey);
       return json({ ok: false, error: 'Telegram nu a acceptat mesajul. Verifică configurarea botului.' }, 502, origin);
     }
-    return json({ ok: true, reviewToken }, 200, origin);
+    let statisticsRecorded = true;
+    try {
+      const orderDate = getChisinauDate(new Date());
+      await env.ORDERS_STATUS.put(`${SITE_ORDERS_PREFIX}${orderDate}:${crypto.randomUUID()}`, '1', {
+        expirationTtl: 400 * 24 * 60 * 60,
+        metadata: { totalCents: productsComplete ? totalCents : null },
+      });
+    } catch (error) {
+      statisticsRecorded = false;
+      console.error('Comanda a fost trimisă, dar nu s-a putut înregistra statistica:', error);
+    }
+    return json({ ok: true, reviewToken, statisticsRecorded }, 200, origin);
   },
 };

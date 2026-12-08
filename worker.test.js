@@ -89,6 +89,16 @@ test('records each site access and protects daily, weekly, monthly, and yearly s
     await env.ORDERS_STATUS.put(`site-visit:${currentDate}:${String(index).padStart(4, '0')}`, '1');
   }
   await env.ORDERS_STATUS.put('site-visit:2000-01-01:older-visit', '1');
+  await env.ORDERS_STATUS.put(`site-order:${currentDate}:one-order`, '1', {
+    metadata: { totalCents: 12345 },
+  });
+  await env.ORDERS_STATUS.put('site-order:2000-01-01:older-order', '1');
+  await env.ORDERS_STATUS.put('review:approved', '{}', {
+    metadata: { status: 'approved', rating: 5 },
+  });
+  await env.ORDERS_STATUS.put('review:pending', '{}', {
+    metadata: { status: 'pending', rating: 1 },
+  });
 
   const firstVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
   const secondVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
@@ -100,7 +110,88 @@ test('records each site access and protects daily, weekly, monthly, and yearly s
 
   const statistics = await worker.fetch(makeRequest('/admin/statistics', { password: PASSWORD }), env);
   assert.equal(statistics.status, 200);
-  assert.deepEqual(await readJson(statistics), { day: 1003, week: 1003, month: 1003, year: 1003 });
+  assert.deepEqual(await readJson(statistics), {
+    day: 1003, week: 1003, month: 1003, year: 1003,
+    ordersDay: 1, ordersWeek: 1, ordersMonth: 1, ordersYear: 1,
+    salesDayCents: 12345, salesWeekCents: 12345, salesMonthCents: 12345, salesYearCents: 12345,
+    approvedReviews: 1, averageRating: 5,
+  });
+});
+
+test('admin can save valid site settings, but public users cannot edit them', async t => {
+  const env = createEnv();
+  const publicConfig = await worker.fetch(makeRequest('/config'), env);
+  assert.equal(publicConfig.status, 200);
+  const settings = await readJson(publicConfig);
+  settings.announcement = 'Livrările sunt active.';
+  settings.deliveryFees['Localitate de test'] = 42;
+  settings.stores['Farmacie'].enabled = false;
+
+  const unauthorized = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    body: settings,
+  }), env);
+  assert.equal(unauthorized.status, 401);
+
+  const saved = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    password: PASSWORD,
+    body: settings,
+  }), env);
+  assert.equal(saved.status, 200);
+  assert.equal((await readJson(await worker.fetch(makeRequest('/config'), env))).announcement, 'Livrările sunt active.');
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const closedStoreOrder = await worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: {
+      name: 'Ana',
+      phone: '060123456',
+      locality: 'Florești',
+      street: 'Strada 1',
+      details: '',
+      deliveryFee: 50,
+      orders: [{ store: 'Farmacie', items: 'Medicament' }],
+    },
+  }), env);
+  assert.equal(closedStoreOrder.status, 409);
+
+  const newLocalityOrder = await worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: {
+      name: 'Ana',
+      phone: '060123456',
+      locality: 'Localitate de test',
+      street: 'Strada 1',
+      details: '',
+      deliveryFee: 42,
+      orders: [{ store: 'Samurai Sushi', items: 'Sushi' }],
+    },
+  }), env);
+  assert.equal(newLocalityOrder.status, 200);
+});
+
+test('admin settings reject invalid delivery fees and store hours', async () => {
+  const env = createEnv();
+  const settings = await readJson(await worker.fetch(makeRequest('/config'), env));
+  settings.deliveryFees.Florești = -1;
+  const invalidFee = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    password: PASSWORD,
+    body: settings,
+  }), env);
+  assert.equal(invalidFee.status, 400);
+
+  settings.deliveryFees.Florești = 50;
+  settings.stores.Farmacie.opening = '20:00';
+  settings.stores.Farmacie.closing = '08:00';
+  const invalidHours = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    password: PASSWORD,
+    body: settings,
+  }), env);
+  assert.equal(invalidHours.status, 400);
 });
 
 test('reviews stay private until approved by an authenticated admin', async () => {
@@ -222,7 +313,7 @@ test('issues a separate review token for each order accepted by Telegram', async
     street: 'Strada 1',
     details: '',
     deliveryFee: 90,
-    orders: [{ store: 'Farmacie', items: 'Medicament' }],
+    orders: [{ store: 'Samurai Sushi', items: 'Medicament — 100 lei' }],
   };
 
   const firstResponse = await worker.fetch(makeRequest('/', { method: 'POST', body }), env);
@@ -236,6 +327,10 @@ test('issues a separate review token for each order accepted by Telegram', async
   assert.notEqual(first.reviewToken, second.reviewToken);
   assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(first.reviewToken), { type: 'json' })).status, 'available');
   assert.equal((await env.ORDERS_STATUS.get(await reviewOrderKey(second.reviewToken), { type: 'json' })).status, 'available');
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('site-order:')).length, 2);
+  assert.deepEqual([...env.ORDERS_STATUS.metadata.entries()]
+    .filter(([key]) => key.startsWith('site-order:'))
+    .map(([, metadata]) => metadata.totalCents), [19000, 19000]);
 });
 
 test('accepts the new Pensiunea La Iepuraș and Spital delivery fees', async t => {
@@ -248,7 +343,7 @@ test('accepts the new Pensiunea La Iepuraș and Spital delivery fees', async t =
     phone: '060123456',
     street: 'Strada 1',
     details: '',
-    orders: [{ store: 'Farmacie', items: 'Medicament' }],
+    orders: [{ store: 'Samurai Sushi', items: 'Medicament' }],
   };
 
   for (const [locality, deliveryFee] of [['Pensiunea La Iepuraș', 85], ['Spital', 55]]) {
@@ -274,7 +369,7 @@ test('removes review eligibility when Telegram rejects the order', async t => {
       street: 'Strada 1',
       details: '',
       deliveryFee: 50,
-      orders: [{ store: 'Farmacie', items: 'Medicament' }],
+      orders: [{ store: 'Samurai Sushi', items: 'Medicament' }],
     },
   }), env);
 
