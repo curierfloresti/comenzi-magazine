@@ -5,6 +5,7 @@ const REVIEWS_PREFIX = 'review:';
 const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_ORDERS_PREFIX = 'site-order:';
+const PROMO_USES_PREFIX = 'promo-use:';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
@@ -29,12 +30,15 @@ const DEFAULT_STORE_SETTINGS = {
   'Davidan': { enabled: true, opening: '09:00', closing: '17:00' },
   'Casa perfectă și curată': { enabled: true, opening: '09:00', closing: '19:00' },
 };
+const PROMO_DISCOUNTS = [5, 10, 20, 30, 40, 50];
+const PROMO_REWARDS = [10, 20, 30, 40, 50];
 
 function validateAdminSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || !value.deliveryFees || typeof value.deliveryFees !== 'object' || Array.isArray(value.deliveryFees)
     || !value.stores || typeof value.stores !== 'object' || Array.isArray(value.stores)
     || typeof value.announcement !== 'string' || value.announcement.length > 280
+    || !Array.isArray(value.promos) || value.promos.length > 50
     || Object.keys(value.stores).length !== ALLOWED_STORES.length
     || Object.keys(value.stores).some(store => !ALLOWED_STORES.includes(store))
     || Object.keys(value.deliveryFees).length < 1 || Object.keys(value.deliveryFees).length > 100) {
@@ -61,7 +65,21 @@ function validateAdminSettings(value) {
     }
     stores[store] = { enabled: setting.enabled, opening: setting.opening, closing: setting.closing };
   }
-  return { announcement: value.announcement.trim(), deliveryFees, stores };
+  const promoCodes = new Set();
+  const promos = value.promos.map(promo => {
+    if (!promo || typeof promo !== 'object' || typeof promo.code !== 'string'
+      || !/^[A-Z0-9_-]{3,32}$/u.test(promo.code.trim().toUpperCase())
+      || typeof promo.enabled !== 'boolean'
+      || !PROMO_DISCOUNTS.includes(promo.discount)
+      || !PROMO_REWARDS.includes(promo.reward)) {
+      throw new Error('Verifică codurile promoționale și reducerile alese.');
+    }
+    const code = promo.code.trim().toUpperCase();
+    if (promoCodes.has(code)) throw new Error('Codurile promoționale trebuie să fie unice.');
+    promoCodes.add(code);
+    return { code, enabled: promo.enabled, discount: promo.discount, reward: promo.reward };
+  });
+  return { announcement: value.announcement.trim(), deliveryFees, stores, promos };
 }
 
 async function getAdminSettings(env) {
@@ -71,9 +89,44 @@ async function getAdminSettings(env) {
       announcement: '',
       deliveryFees: DELIVERY_FEES,
       stores: DEFAULT_STORE_SETTINGS,
+      promos: [],
     });
   }
-  return validateAdminSettings(saved);
+  return validateAdminSettings(Object.hasOwn(saved, 'promos') ? saved : { ...saved, promos: [] });
+}
+
+async function getPromoCustomerHash(phone, env) {
+  const digits = phone.replace(/\D/gu, '');
+  if (digits.length < 7 || digits.length > 15) throw new Error('Introdu un număr de telefon valid pentru codul promoțional.');
+  const keyMaterial = env.PROMO_TRACKING_SECRET || env.TELEGRAM_BOT_TOKEN || env.ORDERS_ADMIN_PASSWORD;
+  if (typeof keyMaterial !== 'string' || !keyMaterial) throw new Error('Serviciul de promoții nu este configurat.');
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(keyMaterial),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(digits)));
+  return Array.from(signature, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function getPromoProgress(env, promo, phone) {
+  const customerHash = await getPromoCustomerHash(phone, env);
+  let completedOrders = 0;
+  await listPrefixedKeys(env, `${PROMO_USES_PREFIX}${promo.code}:${customerHash}:`, () => {
+    completedOrders += 1;
+  });
+  const nextOrder = completedOrders + 1;
+  const loyaltyBonus = nextOrder % 5 === 0 ? promo.reward : 0;
+  return {
+    code: promo.code,
+    discount: promo.discount,
+    loyaltyBonus,
+    completedOrders,
+    ordersUntilReward: 5 - (completedOrders % 5),
+    customerHash,
+  };
 }
 
 function minuteOfChisinauDay(date) {
@@ -325,9 +378,38 @@ export default {
     if (pathname === '/config' && request.method === 'GET') {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea configurărilor nu este disponibilă.' }, 503, origin);
       try {
-        return json(await getAdminSettings(env), 200, origin);
+        const { announcement, deliveryFees, stores } = await getAdminSettings(env);
+        return json({ announcement, deliveryFees, stores }, 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut încărca setările site-ului.' }, 503, origin);
+      }
+    }
+    if (pathname === '/promo/validate' && request.method === 'POST') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Serviciul de promoții nu este disponibil.' }, 503, origin);
+      let input;
+      try {
+        input = await request.json();
+      } catch {
+        return json({ ok: false, error: 'Datele codului promoțional nu sunt valide.' }, 400, origin);
+      }
+      const code = typeof input?.code === 'string' ? input.code.trim().toUpperCase() : '';
+      const phone = typeof input?.phone === 'string' ? input.phone : '';
+      if (!/^[A-Z0-9_-]{3,32}$/u.test(code)) {
+        return json({ ok: false, error: 'Introdu un cod promoțional valid.' }, 400, origin);
+      }
+      try {
+        const settings = await getAdminSettings(env);
+        const promo = settings.promos.find(item => item.code === code && item.enabled);
+        if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 404, origin);
+        await getPromoCustomerHash(phone, env);
+        return json({
+          ok: true,
+          code: promo.code,
+          discount: promo.discount,
+          loyaltyMessage: 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.',
+        }, 200, origin);
+      } catch (error) {
+        return json({ ok: false, error: error.message || 'Nu am putut verifica codul promoțional.' }, 400, origin);
       }
     }
     if (pathname === '/visit' && request.method === 'POST') {
@@ -570,9 +652,10 @@ export default {
       return json({ ok: false, error: 'Datele comenzii nu sunt valide.' }, 400, origin);
     }
 
-    const limits = { name: 120, phone: 40, locality: 100, street: 200, details: 300 };
+    const limits = { name: 120, phone: 40, locality: 100, street: 200, details: 300, promoCode: 32 };
     for (const [field, max] of Object.entries(limits)) {
-      if (typeof order[field] !== 'string' || (field !== 'details' && !order[field].trim()) || order[field].length > max) {
+      if (field === 'promoCode' && order[field] === undefined) continue;
+      if (typeof order[field] !== 'string' || (field !== 'details' && field !== 'promoCode' && !order[field].trim()) || order[field].length > max) {
         return json({ ok: false, error: 'Verifică datele formularului și încearcă din nou.' }, 400, origin);
       }
     }
@@ -608,20 +691,45 @@ export default {
     }
 
     const storeSurcharge = Math.max(0, orders.length - 1) * 10;
-    const expectedFee = baseFee + storeSurcharge;
-    if (order.deliveryFee !== expectedFee) {
+    const undiscountedFee = baseFee + storeSurcharge;
+    let standardDiscount = 0;
+    const promoCode = (order.promoCode || '').trim().toUpperCase();
+    let promoProgress;
+    let deliveryDiscount = 0;
+    if (promoCode) {
+      if (!/^[A-Z0-9_-]{3,32}$/u.test(promoCode)) {
+        return json({ ok: false, error: 'Codul promoțional nu este valid.' }, 400, origin);
+      }
+      const promo = settings.promos.find(item => item.code === promoCode && item.enabled);
+      if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 400, origin);
+      try {
+        promoProgress = await getPromoProgress(env, promo, order.phone);
+      } catch (error) {
+        return json({ ok: false, error: error.message || 'Nu am putut verifica acest cod promoțional.' }, 400, origin);
+      }
+      standardDiscount = promo.discount;
+      const appliedStandardDiscount = Math.min(undiscountedFee, standardDiscount);
+      promoProgress.appliedLoyaltyBonus = Math.min(
+        promoProgress.loyaltyBonus,
+        undiscountedFee - appliedStandardDiscount,
+      );
+      deliveryDiscount = appliedStandardDiscount + promoProgress.appliedLoyaltyBonus;
+    }
+    const expectedFee = undiscountedFee - deliveryDiscount;
+    const standardFee = undiscountedFee - Math.min(undiscountedFee, standardDiscount);
+    if (order.deliveryFee !== expectedFee && order.deliveryFee !== standardFee) {
       return json({ ok: false, error: 'Localitatea sau prețul livrării nu este valid.' }, 400, origin);
     }
 
     const subtotals = orders.map(getProductSubtotal);
     const productsCents = subtotals.reduce((sum, subtotal) => sum + subtotal.cents, 0);
     const productsComplete = subtotals.every(subtotal => subtotal.complete);
-    const totalCents = productsCents + expectedFee * 100;
     const productAmountLine = productsComplete
       ? `Suma produselor: ${formatAmount(productsCents)} lei`
       : productsCents
         ? `Suma produselor cu preț indicat: ${formatAmount(productsCents)} lei (prețuri lipsă la unele produse)`
         : 'Suma produselor: de confirmat (prețurile nu sunt scrise pentru toate produsele)';
+    const totalCents = productsCents + expectedFee * 100;
     const paymentTotalLine = productsComplete
       ? `TOTAL DE PLATĂ: ${formatAmount(totalCents)} lei`
       : `TOTAL PARȚIAL: ${formatAmount(totalCents)} lei (nu include produsele fără preț indicat)`;
@@ -638,6 +746,8 @@ export default {
       `Telefon: ${order.phone.trim()}`,
       `Localitate: ${order.locality}`,
       productAmountLine,
+      promoCode ? `Cod promoțional: ${promoCode}` : '',
+      deliveryDiscount ? `Reducere la livrare: −${deliveryDiscount} lei${promoProgress.appliedLoyaltyBonus ? ` (include bonusul pentru a cincea comandă: ${promoProgress.appliedLoyaltyBonus} lei)` : ''}` : '',
       `Livrare: ${expectedFee} lei`,
       storeSurcharge
         ? `Adaos pentru ${orders.length - 1} ${orders.length === 2 ? 'magazin suplimentar' : 'magazine suplimentare'}: ${storeSurcharge} lei`
@@ -690,6 +800,26 @@ export default {
       statisticsRecorded = false;
       console.error('Comanda a fost trimisă, dar nu s-a putut înregistra statistica:', error);
     }
-    return json({ ok: true, reviewToken, statisticsRecorded }, 200, origin);
+    let promoRecorded = !promoProgress;
+    if (promoProgress) {
+      try {
+        await env.ORDERS_STATUS.put(
+          `${PROMO_USES_PREFIX}${promoProgress.code}:${promoProgress.customerHash}:${crypto.randomUUID()}`,
+          '1',
+        );
+        promoRecorded = true;
+      } catch (error) {
+        console.error('Comanda a fost trimisă, dar progresul codului promoțional nu s-a putut salva:', error);
+      }
+    }
+    return json({
+      ok: true,
+      reviewToken,
+      statisticsRecorded,
+      promoRecorded,
+      promoCode: promoProgress?.code || '',
+      deliveryDiscount,
+      loyaltyBonus: promoProgress?.appliedLoyaltyBonus || 0,
+    }, 200, origin);
   },
 };

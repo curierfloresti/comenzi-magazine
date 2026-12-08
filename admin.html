@@ -31,9 +31,13 @@
     .store-setting label{display:flex;align-items:center;gap:6px;margin:0}
     .store-setting input[type=checkbox]{width:20px;height:20px}
     .store-setting input[type=time]{padding:9px}
+    .promo-setting{display:grid;grid-template-columns:minmax(90px,1fr) 100px 100px auto auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #edf1f4}
+    .promo-setting input,.promo-setting select{margin:0;padding:10px}
+    .promo-setting input[type=checkbox]{width:20px;height:20px}
+    .promo-setting button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
     .settings-group textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
     #settings-message{min-height:20px;margin:0;color:#5e7387}
-    @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:1fr 1fr}.store-setting strong{grid-column:1/-1}}
+    @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:1fr 1fr}.store-setting strong{grid-column:1/-1}.promo-setting{grid-template-columns:1fr 1fr}.promo-setting input[type=text]{grid-column:1/-1}}
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
@@ -79,6 +83,12 @@
           <p class="note">Programul setat se repetă zilnic, după ora Moldovei. Lasă orele necompletate dacă magazinul nu are program fix.</p>
           <div id="store-settings"></div>
         </fieldset>
+        <fieldset class="settings-group">
+          <legend>Coduri promoționale</legend>
+          <p class="note">Codul reduce costul livrării la fiecare comandă. La fiecare a cincea comandă confirmată cu acel cod și număr de telefon, se aplică automat bonusul ales.</p>
+          <div id="promo-settings"></div>
+          <button id="add-promo" type="button">Adaugă cod promoțional</button>
+        </fieldset>
         <label class="settings-group" for="announcement">Anunț temporar pe site
           <textarea id="announcement" maxlength="280" placeholder="Lasă gol pentru a ascunde anunțul"></textarea>
         </label>
@@ -106,6 +116,7 @@
     const statisticsResult=document.getElementById('statistics-result');
     const deliveryFees=document.getElementById('delivery-fees');
     const storeSettings=document.getElementById('store-settings');
+    const promoSettings=document.getElementById('promo-settings');
     const announcementInput=document.getElementById('announcement');
     const settingsMessage=document.getElementById('settings-message');
     const message=document.getElementById('message');
@@ -114,6 +125,7 @@
     let password='';
     let isClosed=false;
     let settingsStores=[];
+    let settingsPromos=[];
 
     async function request(path,options={}){
       const response=await fetch(new URL(path,API),{
@@ -334,6 +346,46 @@
         row.dataset.store=store;
         return row;
       }));
+      settingsPromos=settings.promos;
+      promoSettings.replaceChildren(...settingsPromos.map(promo=>{
+        const row=document.createElement('div');
+        row.className='promo-setting';
+        const code=document.createElement('input');
+        code.type='text';
+        code.maxLength=32;
+        code.pattern='[A-Za-z0-9_-]{3,32}';
+        code.value=promo.code;
+        code.setAttribute('aria-label','Cod promoțional');
+        const discount=document.createElement('select');
+        discount.setAttribute('aria-label','Reducere la livrare');
+        for(const value of [5,10,20,30,40,50]){
+          const option=document.createElement('option');
+          option.value=value;
+          option.textContent=`Reducere ${value} lei`;
+          option.selected=value===promo.discount;
+          discount.append(option);
+        }
+        const reward=document.createElement('select');
+        reward.setAttribute('aria-label','Bonus după cinci comenzi');
+        for(const value of [10,20,30,40,50]){
+          const option=document.createElement('option');
+          option.value=value;
+          option.textContent=`Bonus ${value} lei`;
+          option.selected=value===promo.reward;
+          reward.append(option);
+        }
+        const enabledLabel=document.createElement('label');
+        const enabled=document.createElement('input');
+        enabled.type='checkbox';
+        enabled.checked=promo.enabled;
+        enabledLabel.append(enabled,document.createTextNode('Activ'));
+        const remove=document.createElement('button');
+        remove.type='button';
+        remove.textContent='Șterge';
+        remove.addEventListener('click',()=>row.remove());
+        row.append(code,discount,reward,enabledLabel,remove);
+        return row;
+      }));
       announcementInput.value=settings.announcement;
     }
 
@@ -347,14 +399,66 @@
       }
     }
 
-    document.getElementById('add-locality').addEventListener('click',()=>{
-      const current={};
+    function collectSettingsForm(){
+      const current={deliveryFees:{},stores:{},promos:[],announcement:announcementInput.value};
       for(const row of deliveryFees.children){
-        current[row.children[0].value]=Number(row.children[1].value);
+        const locality=row.children[0].value.trim();
+        if(!locality||!row.children[1].value.trim()||Object.hasOwn(current.deliveryFees,locality)){
+          throw new Error('Completează un nume și un tarif unic pentru fiecare localitate.');
+        }
+        current.deliveryFees[locality]=Number(row.children[1].value);
       }
-      current[`Localitate ${Object.keys(current).length+1}`]=0;
-      renderSettings({deliveryFees:current,stores:Object.fromEntries(settingsStores),announcement:announcementInput.value});
+      for(const row of storeSettings.children){
+        current.stores[row.dataset.store]={
+          enabled:row.querySelector('[data-store-enabled]').checked,
+          opening:row.querySelector('[data-store-opening]').value,
+          closing:row.querySelector('[data-store-closing]').value,
+        };
+      }
+      for(const row of promoSettings.children){
+        const [code,discount,reward,enabledLabel]=row.children;
+        const normalizedCode=code.value.trim().toUpperCase();
+        if(!/^[A-Z0-9_-]{3,32}$/u.test(normalizedCode)){
+          throw new Error('Codurile promoționale trebuie să conțină 3–32 litere, cifre, cratime sau liniuțe de subliniere.');
+        }
+        current.promos.push({
+          code:normalizedCode,
+          discount:Number(discount.value),
+          reward:Number(reward.value),
+          enabled:enabledLabel.querySelector('input').checked,
+        });
+      }
+      return current;
+    }
+
+    document.getElementById('add-locality').addEventListener('click',()=>{
+      let current;
+      try{
+        current=collectSettingsForm();
+      }catch(error){
+        settingsMessage.textContent=error.message;
+        return;
+      }
+      current.deliveryFees[`Localitate ${Object.keys(current.deliveryFees).length+1}`]=0;
+      renderSettings(current);
       deliveryFees.lastElementChild?.children[0].focus();
+    });
+
+    document.getElementById('add-promo').addEventListener('click',()=>{
+      let current;
+      try{
+        current=collectSettingsForm();
+      }catch(error){
+        settingsMessage.textContent=error.message;
+        return;
+      }
+      if(current.promos.length>=50){
+        settingsMessage.textContent='Poți configura cel mult 50 de coduri promoționale.';
+        return;
+      }
+      current.promos.push({code:`NOU${current.promos.length+1}`,enabled:true,discount:5,reward:10});
+      renderSettings(current);
+      promoSettings.lastElementChild?.querySelector('input[type=text]').focus();
     });
 
     document.getElementById('save-settings').addEventListener('click',async()=>{
@@ -362,24 +466,11 @@
       saveButton.disabled=true;
       settingsMessage.textContent='Se salvează setările…';
       try{
-        const nextFees={};
-        for(const row of deliveryFees.children){
-          const locality=row.children[0].value.trim();
-          if(!locality||!row.children[1].value.trim()||Object.hasOwn(nextFees,locality))throw new Error('Completează un nume și un tarif pentru fiecare localitate.');
-          nextFees[locality]=Number(row.children[1].value);
-        }
-        const nextStores={};
-        for(const row of storeSettings.children){
-          nextStores[row.dataset.store]={
-            enabled:row.querySelector('[data-store-enabled]').checked,
-            opening:row.querySelector('[data-store-opening]').value,
-            closing:row.querySelector('[data-store-closing]').value,
-          };
-        }
+        const nextSettings=collectSettingsForm();
         const saved=await request('admin/settings',{
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({deliveryFees:nextFees,stores:nextStores,announcement:announcementInput.value}),
+          body:JSON.stringify(nextSettings),
         });
         renderSettings(saved);
         settingsMessage.textContent='Setările au fost salvate.';

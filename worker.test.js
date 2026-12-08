@@ -122,7 +122,9 @@ test('admin can save valid site settings, but public users cannot edit them', as
   const env = createEnv();
   const publicConfig = await worker.fetch(makeRequest('/config'), env);
   assert.equal(publicConfig.status, 200);
-  const settings = await readJson(publicConfig);
+  const publicSettings = await readJson(publicConfig);
+  assert.equal(Object.hasOwn(publicSettings, 'promos'), false);
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
   settings.announcement = 'Livrările sunt active.';
   settings.deliveryFees['Localitate de test'] = 42;
   settings.stores['Farmacie'].enabled = false;
@@ -172,9 +174,23 @@ test('admin can save valid site settings, but public users cannot edit them', as
   assert.equal(newLocalityOrder.status, 200);
 });
 
+test('existing saved settings without promo codes migrate without losing values', async () => {
+  const env = createEnv();
+  const oldSettings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  delete oldSettings.promos;
+  oldSettings.announcement = 'Mesaj păstrat.';
+  oldSettings.deliveryFees.Florești = 77;
+  await env.ORDERS_STATUS.put('admin-settings', JSON.stringify(oldSettings));
+
+  const migrated = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  assert.deepEqual(migrated.promos, []);
+  assert.equal(migrated.announcement, 'Mesaj păstrat.');
+  assert.equal(migrated.deliveryFees.Florești, 77);
+});
+
 test('admin settings reject invalid delivery fees and store hours', async () => {
   const env = createEnv();
-  const settings = await readJson(await worker.fetch(makeRequest('/config'), env));
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
   settings.deliveryFees.Florești = -1;
   const invalidFee = await worker.fetch(makeRequest('/admin/settings', {
     method: 'POST',
@@ -192,6 +208,76 @@ test('admin settings reject invalid delivery fees and store hours', async () => 
     body: settings,
   }), env);
   assert.equal(invalidHours.status, 400);
+});
+
+test('promo discounts apply only to delivery and reward every fifth confirmed order per phone', async t => {
+  const env = createEnv();
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos.push({ code: 'SHIP10', enabled: true, discount: 5, reward: 20 });
+  settings.promos.push({ code: 'CAP30', enabled: true, discount: 30, reward: 50 });
+  const saved = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    password: PASSWORD,
+    body: settings,
+  }), env);
+  assert.equal(saved.status, 200);
+
+  const validation = await worker.fetch(makeRequest('/promo/validate', {
+    method: 'POST',
+    body: { code: 'ship10', phone: '060123456' },
+  }), env);
+  assert.deepEqual(await readJson(validation), {
+    ok: true,
+    code: 'SHIP10',
+    discount: 5,
+    loyaltyMessage: 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.',
+  });
+
+  const telegramMessages = [];
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    telegramMessages.push(JSON.parse(options.body).text);
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  });
+  const baseOrder = {
+    name: 'Ana',
+    phone: '(060) 123-456',
+    locality: 'Florești',
+    street: 'Strada 1',
+    details: '',
+    deliveryFee: 45,
+    promoCode: 'ship10',
+    orders: [{ store: 'Samurai Sushi', items: 'Sushi — 100 lei' }],
+  };
+  for (let index = 0; index < 4; index += 1) {
+    const response = await worker.fetch(makeRequest('/', { method: 'POST', body: baseOrder }), env);
+    assert.equal(response.status, 200);
+    assert.equal((await readJson(response)).deliveryDiscount, 5);
+  }
+  env.ORDERS_ADMIN_PASSWORD = 'rotated-admin-password';
+  const fifthResponse = await worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: { ...baseOrder, phone: '060 123 456' },
+  }), env);
+  assert.equal(fifthResponse.status, 200);
+  const fifthOrder = await readJson(fifthResponse);
+  assert.equal(fifthOrder.deliveryDiscount, 25);
+  assert.equal(fifthOrder.loyaltyBonus, 20);
+  assert.match(telegramMessages.at(-1), /Reducere la livrare: −25 lei/u);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:SHIP10:')).length, 5);
+  assert.ok([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:')).every(key => !key.includes('060123456')));
+  const cappedOrder = { ...baseOrder, phone: '060987654', promoCode: 'CAP30', deliveryFee: 20 };
+  for (let index = 0; index < 4; index += 1) {
+    const response = await worker.fetch(makeRequest('/', { method: 'POST', body: cappedOrder }), env);
+    assert.equal(response.status, 200);
+  }
+  const cappedFifth = await worker.fetch(makeRequest('/', { method: 'POST', body: cappedOrder }), env);
+  assert.equal(cappedFifth.status, 200);
+  const cappedResult = await readJson(cappedFifth);
+  assert.equal(cappedResult.deliveryDiscount, 50);
+  assert.equal(cappedResult.loyaltyBonus, 20);
+  assert.match(telegramMessages.at(-1), /include bonusul pentru a cincea comandă: 20 lei/u);
 });
 
 test('reviews stay private until approved by an authenticated admin', async () => {

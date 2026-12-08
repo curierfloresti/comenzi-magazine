@@ -307,12 +307,15 @@
           <div class="winter-store-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
         </div>
         <p class="all-stores-closed" id="all-stores-closed" role="status" aria-live="polite" hidden></p>
-        <p class="hint">Apasă pe un magazin ca să alegi sau să scrii produsele dorite. Lista fiecărui magazin se salvează separat. Primul magazin este inclus în livrare; fiecare magazin suplimentar adaugă 10 lei.</p><div class="summary" id="order-summary" aria-live="polite"></div>
+        <p class="hint">Apasă pe un magazin ca să alegi sau să scrii produsele dorite. Lista fiecărui magazin se salvează separat. Coșul se păstrează automat pe acest dispozitiv până la trimiterea comenzii. Primul magazin este inclus în livrare; fiecare magazin suplimentar adaugă 10 lei.</p><div class="summary" id="order-summary" aria-live="polite"></div>
       </section>
       <section class="panel glass">
         <h2 class="step-title"><span class="step">2</span> Date pentru livrare</h2>
         <div class="fields">
           <label class="field">Satul sau orașul<select id="locality" name="locality" required><option value="" data-fee="">Alege localitatea</option><option value="Florești" data-fee="45">Florești — 45 lei</option><option value="Spital" data-fee="50">Spital — 50 lei</option><option value="Vărvăreuca" data-fee="50">Vărvăreuca — 50 lei</option><option value="Bobulești" data-fee="70">Bobulești — 70 lei</option><option value="Alexeevca" data-fee="80">Alexeevca — 80 lei</option><option value="Gura Camencii" data-fee="80">Gura Camencii — 80 lei</option><option value="Pensiunea La Iepuraș" data-fee="80">Pensiunea La Iepuraș — 80 lei</option><option value="Mărculești" data-fee="90">Mărculești — 90 lei</option><option value="Lunga" data-fee="100">Lunga — 100 lei</option><option value="Gura Căinarului" data-fee="110">Gura Căinarului — 110 lei</option><option value="Gvozdova" data-fee="85">Gvozdova — 85 lei</option><option value="Cenușa" data-fee="120">Cenușa — 120 lei</option><option value="Roșietici" data-fee="120">Roșietici — 120 lei</option><option value="Ghindești" data-fee="130">Ghindești — 130 lei</option><option value="Prajila" data-fee="130">Prajila — 130 lei</option><option value="Răduleni Vechi" data-fee="130">Răduleni Vechi — 130 lei</option><option value="Rogojeni" data-fee="130">Rogojeni — 130 lei</option><option value="Sevirova" data-fee="140">Sevirova — 140 lei</option><option value="Cașunca" data-fee="160">Cașunca — 160 lei</option><option value="Vadeni" data-fee="150">Vadeni — 150 lei</option><option value="Putinești" data-fee="170">Putinești — 170 lei</option><option value="Ciripcău" data-fee="180">Ciripcău — 180 lei</option><option value="Trifănești" data-fee="180">Trifănești — 180 lei</option><option value="Ciutulești" data-fee="190">Ciutulești — 190 lei</option><option value="Nicolaevca" data-fee="200">Nicolaevca — 200 lei</option><option value="Izvoare" data-fee="220">Izvoare — 220 lei</option><option value="Domulgeni" data-fee="240">Domulgeni — 240 lei</option><option value="Temeleuți" data-fee="320">Temeleuți — 320 lei</option><option value="Ștefănești" data-fee="340">Ștefănești — 340 lei</option></select></label>
+          <label class="field">Cod promoțional<input id="promo-code" name="promoCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters"></label>
+          <button class="submit" id="apply-promo" type="button">Aplică codul promoțional</button>
+          <p class="hint" id="promo-message" role="status" aria-live="polite"></p>
           <label class="field">Nume și prenume<input type="text" name="name" autocomplete="name" maxlength="120" required></label>
           <label class="field">Număr de telefon<input type="tel" name="phone" autocomplete="tel" maxlength="40" required></label>
           <label class="field wide">Strada și numărul<input type="text" name="street" autocomplete="street-address" maxlength="200" required></label>
@@ -372,7 +375,7 @@
   <dialog id="product-dialog" aria-labelledby="dialog-store-name"><div class="store-dialog-banner"><img id="dialog-store-logo" src="" alt=""><div class="store-dialog-copy"><small>Comandă de la</small><h2 id="dialog-store-name">Magazin</h2></div></div><div class="dialog-content"><p id="dialog-help">Scrie produsele și cantitățile dorite de la acest magazin.</p><p id="flower-call-note" hidden>Pentru comanda de flori, sună curierul la tel. <a href="tel:060304052">060304052</a>.</p><p id="alcohol-age-note" hidden>Produse destinate persoanelor de 18 ani și peste.</p><p id="alcohol-call-note" hidden>Pentru a clarifica tipul și marca băuturii, sună curierul la tel. <a href="tel:060304052">060304052</a>.</p><div class="amore-catalog" id="amore-catalog" hidden><div class="amore-category-grid" id="amore-categories"></div><div class="amore-menu-heading"><h3 id="amore-category-title"></h3><small id="amore-product-count"></small></div><div class="amore-products" id="amore-products"></div><div class="amore-selection-total" id="amore-selection-total"></div></div><div class="store-input" id="store-input"><label class="field" id="store-items-label" for="store-items">Produsele dorite</label><textarea id="store-items" maxlength="3000"></textarea></div></div><div class="dialog-actions"><button type="button" class="back-to-stores" id="back-to-stores" aria-label="Înapoi la magazine" title="Înapoi la magazine">←</button><button class="save-products" id="save-products" type="button">Salvează produsele</button></div></dialog>
   <dialog class="image-preview" id="image-preview" aria-label="Imagine produs"><button class="image-preview-close" type="button" autofocus>Închide</button><img id="image-preview-content" alt=""></dialog>
   <script>
-    const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/',REVIEW_ORDER_TOKENS_STORAGE_KEY='comenzi-magazine-review-orders';
+    const ORDER_API_URL='https://comenzitelegram.andriangajona.workers.dev/',REVIEW_ORDER_TOKENS_STORAGE_KEY='comenzi-magazine-review-orders',CART_STORAGE_KEY='comenzi-magazine-saved-cart-v1';
     const RU_TEXT={
       'Curier cu livrare din Florești la tine acasă':'Доставка из Флорешть к вам домой',
       'Descarcă pentru Android':'Скачать для Android',
@@ -401,10 +404,31 @@
       'Produse farmaceutice':'Аптечные товары',
       'Cafenea și produse de patiserie':'Кафе и выпечка',
       'Produse pentru casă și curățenie':'Товары для дома и уборки',
-      'Apasă pe un magazin ca să alegi sau să scrii produsele dorite. Lista fiecărui magazin se salvează separat. Primul magazin este inclus în livrare; fiecare magazin suplimentar adaugă 10 lei.':'Нажмите на магазин, чтобы выбрать товары или ввести их вручную. Список товаров сохраняется отдельно для каждого магазина. Доставка из первого магазина включена; каждый дополнительный магазин увеличивает стоимость на 10 леев.',
+      'Apasă pe un magazin ca să alegi sau să scrii produsele dorite. Lista fiecărui magazin se salvează separat. Coșul se păstrează automat pe acest dispozitiv până la trimiterea comenzii. Primul magazin este inclus în livrare; fiecare magazin suplimentar adaugă 10 lei.':'Нажмите на магазин, чтобы выбрать товары или ввести их вручную. Список товаров сохраняется отдельно для каждого магазина. Корзина автоматически сохраняется на этом устройстве до отправки заказа. Доставка из первого магазина включена; каждый дополнительный магазин увеличивает стоимость на 10 леев.',
       'Date pentru livrare':'Данные для доставки',
       'Satul sau orașul':'Населённый пункт',
       'Alege localitatea':'Выберите населённый пункт',
+      'Cod promoțional':'Промокод',
+      'Aplică codul promoțional':'Применить промокод',
+      'Introdu mai întâi numărul de telefon pentru a aplica acest cod.':'Сначала введите номер телефона, чтобы применить промокод.',
+      'Nu s-a putut verifica codul promoțional.':'Не удалось проверить промокод.',
+      'Răspunsul codului promoțional nu este valid.':'Ответ промокода недействителен.',
+      'Datele codului promoțional nu sunt valide.':'Данные промокода недействительны.',
+      'Introdu un cod promoțional valid.':'Введите действительный промокод.',
+      'Codul promoțional nu este valid.':'Промокод недействителен.',
+      'Codul promoțional nu există sau nu mai este activ.':'Промокод не существует или больше не действует.',
+      'Introdu un număr de telefon valid pentru codul promoțional.':'Введите действительный номер телефона для промокода.',
+      'Serviciul de promoții nu este disponibil.':'Сервис промокодов недоступен.',
+      'Serviciul de promoții nu este configurat.':'Сервис промокодов не настроен.',
+      'Nu am putut verifica codul promoțional.':'Не удалось проверить промокод.',
+      'Nu am putut verifica acest cod promoțional.':'Не удалось проверить этот промокод.',
+      'cod promoțional':'промокод',
+      'Cod aplicat: reducere':'Промокод применён: скидка',
+      'lei la livrare':'леев на доставку',
+      'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.':'Бонус за каждый пятый заказ проверяется при отправке заказа.',
+      'Nu am putut salva progresul codului; contactează curierul.':'Не удалось сохранить прогресс промокода; свяжитесь с курьером.',
+      'Statistica comenzilor nu s-a putut actualiza.':'Не удалось обновить статистику заказов.',
+      'Apasă „Aplică codul promoțional” și verifică numărul de telefon.':'Нажмите «Применить промокод» и проверьте номер телефона.',
       'Nume și prenume':'Имя и фамилия',
       'Număr de telefon':'Номер телефона',
       'Strada și numărul':'Улица и номер дома',
@@ -659,7 +683,11 @@
       updateStoreCards();
       renderSummary();
       updateDeliveryPrice();
-      if(notice.textContent)notice.textContent=translateText(notice.dataset.sourceText||notice.textContent);
+      if(notice.textContent){
+        notice.textContent=notice.dataset.promoOrderResult
+          ?renderPromoOrderNotice(JSON.parse(notice.dataset.promoOrderResult))
+          :translateText(notice.dataset.sourceText||notice.textContent);
+      }
       submitButton.innerHTML=`${translateText('Trimite comanda')}&nbsp; →`;
       if(form.dataset.submitting==='true')submitButton.textContent=translateText('Se trimite comanda…');
       reviewSubmitButton.innerHTML=`${translateText('Trimite recenzia')}&nbsp; →`;
@@ -682,7 +710,27 @@
     }
     function setNoticeText(text){
       notice.dataset.sourceText=text;
+      delete notice.dataset.promoOrderResult;
       notice.textContent=translateText(text);
+    }
+    function renderPromoOrderNotice(result){
+      const base=result.reviewTokenSaved
+        ?'Comanda a fost trimisă cu succes. Poți lăsa o recenzie pentru această comandă.'
+        :'Comanda a fost trimisă, dar accesul pentru recenzie nu s-a putut salva.';
+      const parts=[translateText(base)];
+      if(result.promo){
+        parts.push(currentLanguage==='ru'
+          ?`Промокод ${result.promo.code} снизил стоимость доставки на ${result.promo.discount} леев.`
+          :`Codul ${result.promo.code} a redus livrarea cu ${result.promo.discount} lei.`);
+        if(result.promo.loyaltyBonus){
+          parts.push(currentLanguage==='ru'
+            ?`Бонус за лояльность добавил ${result.promo.loyaltyBonus} леев.`
+            :`Bonusul de fidelitate a adăugat ${result.promo.loyaltyBonus} lei.`);
+        }
+        if(!result.promo.recorded)parts.push(translateText('Nu am putut salva progresul codului; contactează curierul.'));
+      }
+      if(result.statisticsRecorded===false)parts.push(translateText('Statistica comenzilor nu s-a putut actualiza.'));
+      return parts.join(' ');
     }
     const displayPrice=price=>{
       const currency=currentLanguage==='ru'?russianPlural(price,'лей','лея','леев'):'MDL';
@@ -1356,8 +1404,9 @@
       const details=SAMURAI_PRODUCT_DETAILS[name];
       SAMURAI_PRODUCTS.push({...details,id:firstAdditionalProductId+index,name,price,category,image:details.image?`assets/samurai-menu/${details.image}`:undefined});
     });
-    const samuraiSizes=new Map();
-    const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),reviewForm=document.getElementById('review-form'),reviewDialog=document.getElementById('review-dialog'),reviewOpenButton=document.getElementById('review-open'),reviewCloseButton=document.getElementById('review-close'),reviewSubmitButton=document.getElementById('review-submit'),reviewStatus=document.getElementById('review-status'),reviewsList=document.getElementById('reviews-list'),reviewsScrollHint=document.getElementById('reviews-scroll-hint'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.',STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'},'Magazin de flori':{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},'Șampanie și băuturi alcoolice':{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'}},STORE_ENABLED={},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const samuraiSizes=new Map(),bravoSelections=new Map();
+    const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),reviewForm=document.getElementById('review-form'),reviewDialog=document.getElementById('review-dialog'),reviewOpenButton=document.getElementById('review-open'),reviewCloseButton=document.getElementById('review-close'),reviewSubmitButton=document.getElementById('review-submit'),reviewStatus=document.getElementById('review-status'),reviewsList=document.getElementById('reviews-list'),reviewsScrollHint=document.getElementById('reviews-scroll-hint'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.',activePromo=null,STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'},'Magazin de flori':{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},'Șampanie și băuturi alcoolice':{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'}},STORE_ENABLED={},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const promoCodeInput=document.getElementById('promo-code'),promoMessage=document.getElementById('promo-message');
     const reviewOrderSelect=document.getElementById('review-order-select');
     reviewOrderTokens=loadReviewOrderTokens();
     localitySelect.addEventListener('invalid',()=>{localitySelect.setCustomValidity(localitySelect.validity.valueMissing?translateText('Selectați locația dumneavoastră.'):'');});
@@ -1439,6 +1488,68 @@
     function storeMinuteOfDay(at=new Date()){const parts=Object.fromEntries(storeTimeFormatter.formatToParts(at).filter(part=>part.type==='hour'||part.type==='minute').map(part=>[part.type,Number(part.value)]));return parts.hour*60+parts.minute;}
     function isStoreOpen(store,at=new Date()){if(STORE_ENABLED[store]===false)return false;const hours=STORE_HOURS[store];if(!hours)return true;const minuteOfDay=storeMinuteOfDay(at);return minuteOfDay>=hours.openingMinute&&minuteOfDay<hours.closingMinute;}
     const storeOpenStates=new Map(Object.keys(STORE_HOURS).map(store=>[store,isStoreOpen(store)])),storeDrafts=new Map();
+    const validStoreNames=new Set(Array.from(document.querySelectorAll('.store-card'),card=>card.dataset.store));
+    function saveCart(){
+      const drafts=new Map(storeDrafts);
+      if(dialog.open&&activeStore){
+        drafts.set(activeStore,amoreCatalog.hidden?itemsInput.value:new Map(amoreDraft));
+      }
+      const saved={
+        orders:Array.from(orderByStore),
+        catalogQuantities:Array.from(catalogQuantities,([store,quantities])=>[store,Array.from(quantities)]),
+        bravoSelections:Array.from(bravoSelections),
+        drafts:Array.from(drafts,([store,value])=>[
+          store,
+          value instanceof Map?{quantities:Array.from(value)}:{text:String(value)},
+        ]),
+      };
+      try{
+        localStorage.setItem(CART_STORAGE_KEY,JSON.stringify(saved));
+      }catch(error){
+        console.warn('Coșul nu poate fi salvat în acest browser:',error);
+      }
+    }
+    function restoreCart(){
+      itemsInput.addEventListener('input',saveCart);
+      try{
+        const saved=JSON.parse(localStorage.getItem(CART_STORAGE_KEY)||'null');
+        if(!saved||!Array.isArray(saved.orders))return;
+        for(const entry of saved.orders.slice(0,validStoreNames.size)){
+          if(!Array.isArray(entry)||entry.length!==2)continue;
+          const [store,items]=entry;
+          if(validStoreNames.has(store)&&typeof items==='string'&&items.length<=3000&&items.trim())orderByStore.set(store,items);
+        }
+        if(Array.isArray(saved.bravoSelections)){
+          for(const entry of saved.bravoSelections){
+            if(!Array.isArray(entry)||entry.length!==2)continue;
+            const [name,id]=entry;
+            if(typeof name==='string'&&Number.isSafeInteger(id)&&id>0)bravoSelections.set(name,id);
+          }
+        }
+        if(Array.isArray(saved.catalogQuantities)){
+          for(const entry of saved.catalogQuantities){
+            if(!Array.isArray(entry)||entry.length!==2)continue;
+            const [store,entries]=entry;
+            if(!validStoreNames.has(store)||!Array.isArray(entries))continue;
+            const quantities=new Map(entries.filter(item=>Array.isArray(item)&&item.length===2&&Number.isSafeInteger(item[0])&&item[0]>0&&Number.isInteger(item[1])&&item[1]>0&&item[1]<=99));
+            if(quantities.size)catalogQuantities.set(store,quantities);
+          }
+        }
+        if(Array.isArray(saved.drafts)){
+          for(const entry of saved.drafts){
+            if(!Array.isArray(entry)||entry.length!==2)continue;
+            const [store,draft]=entry;
+            if(!validStoreNames.has(store)||!draft||typeof draft!=='object')continue;
+            if(typeof draft.text==='string'&&draft.text.length<=3000)storeDrafts.set(store,draft.text);
+            else if(Array.isArray(draft.quantities)){
+              storeDrafts.set(store,new Map(draft.quantities.filter(item=>Array.isArray(item)&&item.length===2&&Number.isSafeInteger(item[0])&&item[0]>0&&Number.isInteger(item[1])&&item[1]>0&&item[1]<=99)));
+            }
+          }
+        }
+      }catch(error){
+        console.warn('Coșul salvat nu a putut fi încărcat:',error);
+      }
+    }
     function activeCatalogProducts(){return activeStore==='Panda'?PANDA_PRODUCTS:activeStore==='Davidan'?DAVIDAN_PRODUCTS:activeStore==='Casa perfectă și curată'?CASA_PRODUCTS:activeStore==='Bravo'?BRAVO_PRODUCTS:AMORE_PRODUCTS;}
     const AMORE_CATEGORIES=['Rolluri','Sushi Fastfood','Sushi','Seturi','Pizza','Fastfood'];
     const BRAVO_CATEGORIES=['Pizza','Plăcinte','Băuturi'];
@@ -1480,8 +1591,75 @@
       allStoresClosed.hidden=ordersOpen&&Array.from(document.querySelectorAll('.store-card'),card=>card.dataset.store).some(store=>isStoreOpen(store,now));
       allStoresClosed.textContent=!ordersOpen?translateText(ordersClosedMessage):Number.isFinite(nextOpening)?`${translateText('Toate magazinele sunt închise. Revino')} ${translateText(Number.isFinite(nextToday)?'azi':'mâine')} la ora ${String(Math.floor(nextOpening/60)).padStart(2,'0')}:${String(nextOpening%60).padStart(2,'0')}.`:translateText('Toate magazinele sunt închise momentan.');}
     function removeStoreProducts(store){orderByStore.delete(store);catalogQuantities.delete(store);storeDrafts.delete(store);renderSummary();}
-    function renderSummary(){summary.replaceChildren();for(const[store,items]of orderByStore){const row=document.createElement('div');row.className='summary-item';const title=document.createElement('strong');title.textContent=translateStoreName(store);const products=document.createElement('p');products.textContent=translateOrderSummary(items);const remove=document.createElement('button');remove.type='button';remove.className='remove-products';remove.textContent=translateText('Anulează produsele');remove.setAttribute('aria-label',`${translateText('Anulează produsele de la')} ${translateStoreName(store)}`);remove.addEventListener('click',()=>removeStoreProducts(store));row.append(title,products,remove);summary.append(row);}updateStoreCards();updateDeliveryPrice();}
-    function updateDeliveryPrice(){const option=localitySelect.selectedOptions[0],paymentTotal=document.getElementById('payment-total');if(!option||!option.dataset.fee){deliveryPrice.textContent=translateText('Alege localitatea pentru a vedea costul livrării.');paymentTotal.hidden=true;return;}const optionLabel=currentLanguage==='ru'?RU_LOCALITIES[option.value]||option.value:option.value,baseFee=Number(option.dataset.fee),extraStoreCount=Math.max(0,orderByStore.size-1),extraFee=extraStoreCount*10,totalFee=baseFee+extraFee;deliveryPrice.textContent=extraStoreCount?`${translateText('Costul livrării la')} ${optionLabel}: ${baseFee} ${translateText('lei')} + ${extraFee} ${translateText('lei')} ${translateText('pentru')} ${extraStoreCount===1?translateText('un magazin suplimentar'):translateText('magazine suplimentare')} = ${totalFee} ${translateText('lei')}.`:`${translateText('Costul livrării la')} ${optionLabel}: ${totalFee} ${translateText('lei')} (${translateText('primul magazin inclus; fiecare magazin suplimentar +10 lei')}).`;paymentTotal.hidden=orderByStore.size===0;if(orderByStore.size){const subtotals=Array.from(orderByStore.values(),getProductSubtotal),cents=subtotals.reduce((sum,item)=>sum+item.cents,0),complete=subtotals.every(item=>item.complete);paymentTotal.textContent=`${translateText(complete?'Produse':'Produse cu preț indicat')}: ${displayPrice(cents/100)}\n${translateText('Livrare')}: ${displayPrice(totalFee)}\n${translateText(complete?'Total de plată':'Total parțial')}: ${displayPrice((cents+totalFee*100)/100)}${complete?'':`\n${translateText('Prețul produselor fără preț indicat se confirmă.')}`}`;}}localitySelect.addEventListener('change',()=>{updateStoreCards();updateDeliveryPrice();});
+    function renderSummary(){summary.replaceChildren();for(const[store,items]of orderByStore){const row=document.createElement('div');row.className='summary-item';const title=document.createElement('strong');title.textContent=translateStoreName(store);const products=document.createElement('p');products.textContent=translateOrderSummary(items);const remove=document.createElement('button');remove.type='button';remove.className='remove-products';remove.textContent=translateText('Anulează produsele');remove.setAttribute('aria-label',`${translateText('Anulează produsele de la')} ${translateStoreName(store)}`);remove.addEventListener('click',()=>removeStoreProducts(store));row.append(title,products,remove);summary.append(row);}updateStoreCards();updateDeliveryPrice();saveCart();}
+    function updateDeliveryPrice(){
+      const option=localitySelect.selectedOptions[0],paymentTotal=document.getElementById('payment-total');
+      if(!option||!option.dataset.fee){
+        deliveryPrice.textContent=translateText('Alege localitatea pentru a vedea costul livrării.');
+        paymentTotal.hidden=true;
+        return;
+      }
+      const optionLabel=currentLanguage==='ru'?RU_LOCALITIES[option.value]||option.value:option.value;
+      const baseFee=Number(option.dataset.fee),extraStoreCount=Math.max(0,orderByStore.size-1),extraFee=extraStoreCount*10;
+      const undiscountedFee=baseFee+extraFee;
+      const discount=activePromo?Math.min(undiscountedFee,activePromo.discount):0;
+      const totalFee=undiscountedFee-discount;
+      const standardFee=extraStoreCount
+        ?`${baseFee} ${translateText('lei')} + ${extraFee} ${translateText('lei')} ${translateText('pentru')} ${extraStoreCount===1?translateText('un magazin suplimentar'):translateText('magazine suplimentare')}`
+        :`${undiscountedFee} ${translateText('lei')} (${translateText('primul magazin inclus; fiecare magazin suplimentar +10 lei')})`;
+      deliveryPrice.textContent=`${translateText('Costul livrării la')} ${optionLabel}: ${standardFee}${discount?` − ${discount} ${translateText('lei')} (${translateText('cod promoțional')} ${activePromo.code})`:''} = ${totalFee} ${translateText('lei')}.`;
+      paymentTotal.hidden=orderByStore.size===0;
+      if(orderByStore.size){
+        const subtotals=Array.from(orderByStore.values(),getProductSubtotal),cents=subtotals.reduce((sum,item)=>sum+item.cents,0),complete=subtotals.every(item=>item.complete);
+        paymentTotal.textContent=`${translateText(complete?'Produse':'Produse cu preț indicat')}: ${displayPrice(cents/100)}\n${translateText('Livrare')}: ${displayPrice(totalFee)}\n${translateText(complete?'Total de plată':'Total parțial')}: ${displayPrice((cents+totalFee*100)/100)}${complete?'':`\n${translateText('Prețul produselor fără preț indicat se confirmă.')}`}`;
+      }
+    }
+    localitySelect.addEventListener('change',()=>{updateStoreCards();updateDeliveryPrice();});
+    function clearAppliedPromo(){
+      activePromo=null;
+      promoMessage.textContent='';
+      updateDeliveryPrice();
+    }
+    promoCodeInput.addEventListener('input',clearAppliedPromo);
+    form.elements.namedItem('phone').addEventListener('input',clearAppliedPromo);
+    document.getElementById('apply-promo').addEventListener('click',async()=>{
+      const code=promoCodeInput.value.trim().toUpperCase();
+      const phone=form.elements.namedItem('phone').value.trim();
+      promoMessage.textContent='';
+      if(!code){
+        clearAppliedPromo();
+        return;
+      }
+      if(!phone){
+        promoMessage.textContent=translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.');
+        return;
+      }
+      const button=document.getElementById('apply-promo');
+      button.disabled=true;
+      try{
+        const response=await fetch(new URL('promo/validate',ORDER_API_URL),{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({code,phone}),
+          cache:'no-store',
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||result.ok!==true)throw new Error(result.error||translateText('Nu s-a putut verifica codul promoțional.'));
+        if(!Number.isInteger(result.discount)||result.discount<5||result.discount>50)throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
+        activePromo={code:result.code,discount:result.discount};
+        promoCodeInput.value=result.code;
+        promoMessage.textContent=currentLanguage==='ru'
+          ?`Промокод применён: скидка ${result.discount} леев на доставку. ${translateText(result.loyaltyMessage)}`
+          :`${translateText('Cod aplicat: reducere')} ${result.discount} ${translateText('lei la livrare')}. ${translateText(result.loyaltyMessage)}`;
+        updateDeliveryPrice();
+      }catch(error){
+        activePromo=null;
+        promoMessage.textContent=translateText(error.message);
+        updateDeliveryPrice();
+      }finally{
+        button.disabled=false;
+      }
+    });
     function renderAmoreCategories(){amoreCategories.replaceChildren();for(const category of activeCatalogCategories()){const button=document.createElement('button');button.type='button';button.className='amore-category';button.setAttribute('aria-pressed',String(category===activeAmoreCategory));button.dataset.category=category;const image=(activeStore==='Bravo'?bravoCategoryImages:amoreCategoryImages)[category];if(image){const imageElement=document.createElement('img');imageElement.src=catalogImageUrl(image);imageElement.alt='';button.append(imageElement);}const label=document.createElement('span');label.textContent=translateCategory(category);button.append(label);amoreCategories.append(button);}}
     function renderAmoreProducts(){if(!isStoreOpen(activeStore)){if(STORE_HOURS[activeStore])renderClosedStoreMessage(activeStore);else amoreProducts.textContent=translateText('Magazinul este închis momentan.');updateAmoreTotal();return;}if(activeStore==='Bravo'){renderBravoProducts();return;}const products=activeCatalogProducts().filter(product=>activeAmoreCategory==='Toate produsele'||product.category===activeAmoreCategory);amoreCategoryTitle.textContent=translateCategory(activeAmoreCategory);amoreProductCount.textContent=formatProductCount(products.length);amoreProducts.replaceChildren();if(!products.length){const empty=document.createElement('p');empty.textContent=translateText('Produsele din această categorie nu sunt disponibile încă.');amoreProducts.append(empty);}products.forEach((product,index)=>renderStandardProduct(product,index));updateAmoreTotal();}
     function renderStandardProduct(product,index=0){const card=document.createElement('article');card.className='amore-product';if(product.image){const image=document.createElement('img');image.alt=translateProductName(product.name);if(product.image.startsWith('assets/panda-menu/'))image.className='panda-product-image';if(product.image.startsWith('assets/casa-curata-catalog/'))image.className='casa-product-image';setCatalogImage(image,product.image,index);card.append(image);}const info=document.createElement('div');info.className='amore-product-info';const name=document.createElement('strong');name.className='amore-product-name';name.textContent=translateProductName(product.name);const price=document.createElement('div');price.className='amore-product-price';price.textContent=displayPrice(product.price);if(product.oldPrice){const oldPrice=document.createElement('del');oldPrice.textContent=displayPrice(product.oldPrice);price.append(oldPrice);}const priceNote=product.priceNote?document.createElement('small'):null;if(priceNote){priceNote.textContent=translateText(product.priceNote);priceNote.style.color='var(--muted)';}const quantity=document.createElement('div');quantity.className='amore-quantity';const decrement=document.createElement('button');decrement.type='button';decrement.textContent='−';decrement.setAttribute('aria-label',`${translateText('Scade')} ${translateProductName(product.name)}`);decrement.dataset.quantityChange='-1';decrement.dataset.productId=product.id;const count=document.createElement('span');count.textContent=amoreDraft.get(product.id)||0;const increment=document.createElement('button');increment.type='button';increment.textContent='+';increment.setAttribute('aria-label',`${translateText('Adaugă')} ${translateProductName(product.name)}`);increment.dataset.quantityChange='1';increment.dataset.productId=product.id;quantity.append(decrement,count,increment);info.append(name,price);if(priceNote)info.append(priceNote);info.append(quantity);card.append(info);amoreProducts.append(card);}
@@ -1569,8 +1747,8 @@
     imagePreview.addEventListener('cancel',event=>{event.preventDefault();closeImagePreview();});
     imagePreview.addEventListener('close',()=>{clearTimeout(previewCloseTimeout);if(previewAnimation)previewAnimation.cancel();previewAnimation=undefined;previewClosing=false;imagePreview.classList.remove('preview-opening','preview-closing');});
     amoreCategories.addEventListener('click',event=>{const category=event.target.closest('[data-category]');if(!category)return;activeAmoreCategory=category.dataset.category;renderAmoreCatalog();});
-    amoreProducts.addEventListener('change',event=>{if(event.target.matches('[data-bravo-pizza]')){if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}bravoSelections.set(event.target.dataset.bravoPizza,Number(event.target.value));renderAmoreProducts();}});
-    amoreProducts.addEventListener('click',event=>{const button=event.target.closest('[data-quantity-change]');if(!button)return;if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}const productId=Number(button.dataset.productId),next=(amoreDraft.get(productId)||0)+Number(button.dataset.quantityChange);if(next>0)amoreDraft.set(productId,next);else amoreDraft.delete(productId);renderAmoreProducts();});
+    amoreProducts.addEventListener('change',event=>{if(event.target.matches('[data-bravo-pizza]')){if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}bravoSelections.set(event.target.dataset.bravoPizza,Number(event.target.value));renderAmoreProducts();saveCart();}});
+    amoreProducts.addEventListener('click',event=>{const button=event.target.closest('[data-quantity-change]');if(!button)return;if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}const productId=Number(button.dataset.productId),next=(amoreDraft.get(productId)||0)+Number(button.dataset.quantityChange);if(next>0)amoreDraft.set(productId,next);else amoreDraft.delete(productId);renderAmoreProducts();saveCart();});
     function refreshStoreAvailability(){const saveButton=document.getElementById('save-products');updateStoreCards();for(const store of Object.keys(STORE_ENABLED)){const open=isStoreOpen(store),wasOpen=storeOpenStates.get(store);if(activeStore===store&&dialog.open){saveButton.disabled=!open;if(store==='Farmacie'||store==='Magazin de flori'||store==='Șampanie și băuturi alcoolice'){itemsInput.disabled=!open;dialogHelp.textContent=open?translateText(store==='Farmacie'?'Introduceți numele medicamentelor dorite.':store==='Magazin de flori'?'Introduceți florile sau buchetul dorit.':'Scrie tipul și denumirea băuturii dorite.'):`${translateText('Magazinul')} ${translateStoreName(store)} ${translateText('este închis.')}${STORE_HOURS[store]?` ${translateText('Program')} ${STORE_HOURS[store].label}.`:''}`;}else if(open!==wasOpen)renderAmoreCatalog();}storeOpenStates.set(store,open);}}
     let storeDialogImage,storeDialogCloseTimeout;
     function updatePharmacyViewport(){
@@ -1598,7 +1776,7 @@
       dialog.classList.add('store-dialog-closing');
       storeDialogCloseTimeout=setTimeout(()=>{if(dialog.open)dialog.close();},500);
     }
-    function returnToStores(){if(dialog.classList.contains('store-dialog-closing'))return;storeDrafts.set(activeStore,amoreCatalog.hidden?itemsInput.value:new Map(amoreDraft));closeDialog();}
+    function returnToStores(){if(dialog.classList.contains('store-dialog-closing'))return;storeDrafts.set(activeStore,amoreCatalog.hidden?itemsInput.value:new Map(amoreDraft));saveCart();closeDialog();}
     document.getElementById('back-to-stores').addEventListener('click',returnToStores);
     dialog.addEventListener('cancel',event=>{event.preventDefault();returnToStores();});
     dialog.addEventListener('animationend',event=>{if(event.target===dialog&&event.animationName==='store-dialog-out'&&!event.pseudoElement&&dialog.open)dialog.close();});
@@ -1614,8 +1792,17 @@
       if(!form.reportValidity())return;
       const option=localitySelect.selectedOptions[0],baseFee=Number(option.dataset.fee);
       if(!Number.isFinite(baseFee))return;
+      const promoCode=promoCodeInput.value.trim().toUpperCase();
+      if(promoCode&&(!activePromo||activePromo.code!==promoCode)){
+        notice.className='notice error';
+        setNoticeText('Apasă „Aplică codul promoțional” și verifică numărul de telefon.');
+        notice.style.display='block';
+        return;
+      }
       const payload=Object.fromEntries(new FormData(form).entries());
-      payload.deliveryFee=baseFee+Math.max(0,orderByStore.size-1)*10;
+      const undiscountedFee=baseFee+Math.max(0,orderByStore.size-1)*10;
+      payload.deliveryFee=undiscountedFee-(activePromo?Math.min(undiscountedFee,activePromo.discount):0);
+      payload.promoCode=activePromo?.code||'';
       payload.orders=Array.from(orderByStore,([store,items])=>({store,items}));
       form.dataset.submitting='true';
       submitButton.disabled=true;
@@ -1626,23 +1813,34 @@
         const result=await response.json().catch(()=>({}));
         if(!response.ok||!result.ok)throw new Error(result.error||'Nu s-a putut trimite comanda.');
         const reviewTokenSaved=addReviewOrderToken(result.reviewToken);
+        const appliedPromo=result.promoCode?{
+          code:result.promoCode,
+          discount:result.deliveryDiscount,
+          loyaltyBonus:result.loyaltyBonus,
+          recorded:result.promoRecorded,
+        }:null;
         form.reset();
         orderByStore.clear();
         catalogQuantities.clear();
         storeDrafts.clear();
+        activePromo=null;
+        promoMessage.textContent='';
         renderSummary();
         updateDeliveryPrice();
         notice.className='notice success';
-        setNoticeText(reviewTokenSaved
+        const promoNotice={reviewTokenSaved,promo:appliedPromo,statisticsRecorded:result.statisticsRecorded};
+        notice.dataset.promoOrderResult=JSON.stringify(promoNotice);
+        notice.dataset.sourceText=reviewTokenSaved
           ?'Comanda a fost trimisă cu succes. Poți lăsa o recenzie pentru această comandă.'
-          :'Comanda a fost trimisă, dar accesul pentru recenzie nu s-a putut salva.');
-        if(result.statisticsRecorded===false)setNoticeText(`${notice.textContent} Statistica comenzilor nu s-a putut actualiza.`);
+          :'Comanda a fost trimisă, dar accesul pentru recenzie nu s-a putut salva.';
+        notice.textContent=renderPromoOrderNotice(promoNotice);
         notice.style.display='block';
         requestAnimationFrame(()=>notice.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'}));
         successNoticeTimeout=setTimeout(()=>{
           notice.style.display='none';
           notice.textContent='';
           delete notice.dataset.sourceText;
+          delete notice.dataset.promoOrderResult;
           successNoticeTimeout=undefined;
         },20_000);
       }catch(error){
@@ -1876,6 +2074,7 @@
     setInterval(refreshPublicSettings,60000);
     refreshOrdersStatus();
     updateStoreCards();setInterval(refreshStoreAvailability,30000);setInterval(refreshOrdersStatus,30000);
+    restoreCart();
     setLanguage(currentLanguage);
   </script>
   <script>
