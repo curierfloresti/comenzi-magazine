@@ -441,6 +441,7 @@
       'Introdu un cod promoțional valid.':'Введите действительный промокод.',
       'Codul promoțional nu este valid.':'Промокод недействителен.',
       'Codul promoțional nu există sau nu mai este activ.':'Промокод не существует или больше не действует.',
+      'Codul promoțional a expirat sau nu a fost validat. Aplică din nou codul pentru acest număr de telefon.':'Срок действия промокода истёк или код не был проверен. Примените его повторно для этого номера телефона.',
       'Acest cod promo nu este corect sau nu este valabil.':'Этот промокод неверный или недействительный.',
       'Introdu un număr de telefon valid pentru codul promoțional.':'Введите действительный номер телефона для промокода.',
       'Exemplu: 061234567':'Например: 061234567',
@@ -457,6 +458,7 @@
       'lei la livrare':'леев на доставку',
       'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.':'Бонус за каждый пятый заказ проверяется при отправке заказа.',
       'Nu am putut salva progresul codului; contactează curierul.':'Не удалось сохранить прогресс промокода; свяжитесь с курьером.',
+      'Comanda s-a trimis, dar istoricul din D1 nu s-a putut salva. Contactează curierul.':'Заказ отправлен, но не удалось сохранить запись в D1. Свяжитесь с курьером.',
       'Statistica comenzilor nu s-a putut actualiza.':'Не удалось обновить статистику заказов.',
       'Apasă „Aplică codul promoțional” și verifică numărul de telefon.':'Нажмите «Применить промокод» и проверьте номер телефона.',
       'Nume și prenume':'Имя и фамилия',
@@ -505,7 +507,7 @@
       'Nu am găsit produse.':'Товары не найдены.',
       'Produsele din această categorie nu sunt disponibile încă.':'Товары этой категории пока недоступны.',
       'Alege produse din cel puțin un magazin înainte de a trimite comanda.':'Выберите товары хотя бы в одном магазине, прежде чем отправить заказ.',
-      'Codul de bonus pentru a cincea livrare a fost deja folosit cu acest număr de telefon. Folosește un alt cod promoțional.':'Код бонуса за пятую доставку уже использован с этим номером телефона. Используйте другой промокод.',
+      'Bonusul pentru acest cod a fost deja folosit cu acest număr de telefon. Folosește un alt cod promoțional.':'Бонус по этому промокоду уже использован с этим номером телефона. Используйте другой промокод.',
       'Selectează localitatea pentru livrare.':'Выберите населённый пункт для доставки.',
       'Introdu numărul de telefon.':'Введите номер телефона.',
       'Introdu numele și prenumele.':'Введите имя и фамилию.',
@@ -783,6 +785,7 @@
         if(!result.promo.recorded)parts.push(translateText('Nu am putut salva progresul codului; contactează curierul.'));
       }
       if(result.statisticsRecorded===false)parts.push(translateText('Statistica comenzilor nu s-a putut actualiza.'));
+      if(result.orderRecorded===false)parts.push(translateText('Comanda s-a trimis, dar istoricul din D1 nu s-a putut salva. Contactează curierul.'));
       return parts.join(' ');
     }
     const displayPrice=price=>{
@@ -1675,11 +1678,16 @@
       if(activePromo)setPromoMessage(promoApplicationMessage(activePromo),'success');
     });
     function promoApplicationMessage(promo){
+      const rewardMessage=promo.reward
+        ?currentLanguage==='ru'
+          ?` Бонус ${promo.reward} леев проверяется при ${promo.rewardOrder}-й доставке.`
+          :` Bonusul de ${promo.reward} lei se verifică la a ${promo.rewardOrder}-a livrare.`
+        :'';
       let text=promo.discount===0
-        ?translateText('Cod aplicat. Reducerea la fiecare a cincea comandă se verifică la trimiterea comenzii.')
+        ?`${currentLanguage==='ru'?'Промокод применён.':'Cod aplicat.'}${rewardMessage}`
         :currentLanguage==='ru'
-          ?`Промокод применён: скидка ${promo.discount} леев на доставку.${promo.loyaltyMessage?` ${translateText(promo.loyaltyMessage)}`:''}`
-          :`${translateText('Cod aplicat: reducere')} ${promo.discount} ${translateText('lei la livrare')}.${promo.loyaltyMessage?` ${translateText(promo.loyaltyMessage)}`:''}`;
+          ?`Промокод применён: скидка ${promo.discount} леев на доставку.${rewardMessage}`
+          :`${translateText('Cod aplicat: reducere')} ${promo.discount} ${translateText('lei la livrare')}.${rewardMessage}`;
       if(!localitySelect.value)text+=` ${translateText('Alege localitatea pentru a vedea reducerea în costul livrării.')}`;
       return text;
     }
@@ -1730,9 +1738,11 @@
         });
         const result=await response.json().catch(()=>({}));
         if(!response.ok||result.ok!==true)throw new Error(result.error||translateText('Nu s-a putut verifica codul promoțional.'));
-        if(result.code!==code||![0,5,10,20,30,40,50].includes(result.discount))throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
+        if(result.code!==code||![0,5,10,20,30,40,50].includes(result.discount)
+          ||![0,10,20,30,40,50].includes(result.reward)
+          ||(result.reward>0&&(!Number.isInteger(result.rewardOrder)||result.rewardOrder<2||result.rewardOrder>10)))throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
         if(validationSequence!==promoValidationSequence)return;
-        activePromo={code:result.code,discount:result.discount,loyaltyMessage:result.loyaltyMessage||''};
+        activePromo={code:result.code,discount:result.discount,reward:result.reward,rewardOrder:result.rewardOrder};
         promoCodeInput.value=result.code;
         setPromoMessage(promoApplicationMessage(activePromo),'success');
         updateDeliveryPrice();
