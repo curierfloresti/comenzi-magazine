@@ -787,8 +787,8 @@
       if(result.promoStatus){
         if(result.promoStatus.reward>0&&result.promoStatus.ordersUntilReward>0){
           parts.push(currentLanguage==='ru'
-            ?`До скидки ${result.promoStatus.reward} леев на ${result.promoStatus.rewardOrder}-й доставке осталось ${result.promoStatus.ordersUntilReward}.`
-            :`Mai ai ${result.promoStatus.ordersUntilReward} ${result.promoStatus.ordersUntilReward===1?'livrare':'livrări'} până la reducerea de ${result.promoStatus.reward} lei la livrarea a ${result.promoStatus.rewardOrder}-a.`);
+            ?`До скидки ${result.promoStatus.reward} леев на ${result.promoStatus.rewardOrder}-м заказе осталось ${result.promoStatus.ordersUntilReward} ${result.promoStatus.ordersUntilReward===1?'заказ':'заказа'}.`
+            :`Mai ai încă ${result.promoStatus.ordersUntilReward} ${result.promoStatus.ordersUntilReward===1?'comandă':'comenzi'} până se aplică reducerea de ${result.promoStatus.reward} lei la comanda a ${result.promoStatus.rewardOrder}-a.`);
         }else if(result.promoStatus.used){
           parts.push(currentLanguage==='ru'
             ?'Промокод использован. Другой код можно ввести после истечения 30 дней со дня применения.'
@@ -1692,11 +1692,11 @@
       const rewardMessage=promo.reward
         ?currentLanguage==='ru'
           ?promo.ordersUntilReward>0
-            ?` Осталось ${promo.ordersUntilReward} доставок до скидки ${promo.reward} леев на ${promo.rewardOrder}-й доставке.`
-            :` Скидка ${promo.reward} леев применяется к ${promo.rewardOrder}-й доставке.`
+            ?` Осталось ${promo.ordersUntilReward} ${promo.ordersUntilReward===1?'заказ':'заказа'} до скидки ${promo.reward} леев на ${promo.rewardOrder}-м заказе.`
+            :` Скидка ${promo.reward} леев применяется на ${promo.rewardOrder}-м заказе.`
           :promo.ordersUntilReward>0
-            ?` Mai ai ${promo.ordersUntilReward} ${promo.ordersUntilReward===1?'livrare':'livrări'} până la reducerea de ${promo.reward} lei la livrarea a ${promo.rewardOrder}-a.`
-            :` Reducerea de ${promo.reward} lei se aplică la a ${promo.rewardOrder}-a livrare.`
+            ?` Mai ai încă ${promo.ordersUntilReward} ${promo.ordersUntilReward===1?'comandă':'comenzi'} până se aplică reducerea de ${promo.reward} lei la comanda a ${promo.rewardOrder}-a.`
+            :` Reducerea de ${promo.reward} lei se aplică la comanda a ${promo.rewardOrder}-a.`
         :'';
       let text=promo.used
         ?currentLanguage==='ru'
