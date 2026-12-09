@@ -421,6 +421,7 @@
       'Aplică':'Применить',
       'Aplică codul promoțional':'Применить промокод',
       'Introdu mai întâi numărul de telefon pentru a aplica acest cod.':'Сначала введите номер телефона, чтобы применить промокод.',
+      'Alege localitatea pentru a vedea reducerea în costul livrării.':'Выберите населённый пункт, чтобы увидеть скидку в стоимости доставки.',
       'Completează numărul de telefon și codul se verifică automat. Reducerea se scade din livrare după selectarea localității.':'Введите номер телефона, и промокод проверится автоматически. Скидка вычитается из доставки после выбора населённого пункта.',
       'Nu s-a putut verifica codul promoțional.':'Не удалось проверить промокод.',
       'Răspunsul codului promoțional nu este valid.':'Ответ промокода недействителен.',
@@ -1633,7 +1634,20 @@
         paymentTotal.textContent=`${translateText(complete?'Produse':'Produse cu preț indicat')}: ${displayPrice(cents/100)}\n${translateText('Livrare')}: ${displayPrice(totalFee)}\n${translateText(complete?'Total de plată':'Total parțial')}: ${displayPrice((cents+totalFee*100)/100)}${complete?'':`\n${translateText('Prețul produselor fără preț indicat se confirmă.')}`}`;
       }
     }
-    localitySelect.addEventListener('change',()=>{updateStoreCards();updateDeliveryPrice();});
+    localitySelect.addEventListener('change',()=>{
+      updateStoreCards();
+      updateDeliveryPrice();
+      if(activePromo)promoMessage.textContent=promoApplicationMessage(activePromo);
+    });
+    function promoApplicationMessage(promo){
+      let text=promo.discount===0
+        ?translateText('Cod aplicat. Reducerea la fiecare a cincea comandă se verifică la trimiterea comenzii.')
+        :currentLanguage==='ru'
+          ?`Промокод применён: скидка ${promo.discount} леев на доставку.${promo.loyaltyMessage?` ${translateText(promo.loyaltyMessage)}`:''}`
+          :`${translateText('Cod aplicat: reducere')} ${promo.discount} ${translateText('lei la livrare')}.${promo.loyaltyMessage?` ${translateText(promo.loyaltyMessage)}`:''}`;
+      if(!localitySelect.value)text+=` ${translateText('Alege localitatea pentru a vedea reducerea în costul livrării.')}`;
+      return text;
+    }
     function clearAppliedPromo(){
       promoValidationSequence+=1;
       clearTimeout(promoValidationTimer);
@@ -1643,7 +1657,11 @@
     }
     function schedulePromoValidation(){
       clearAppliedPromo();
-      if(!promoCodeInput.value.trim()||!form.elements.namedItem('phone').value.trim())return;
+      if(!promoCodeInput.value.trim())return;
+      if(!form.elements.namedItem('phone').value.trim()){
+        promoMessage.textContent=translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.');
+        return;
+      }
       promoValidationTimer=setTimeout(()=>applyPromoButton.click(),500);
     }
     promoCodeInput.addEventListener('input',schedulePromoValidation);
@@ -1674,14 +1692,17 @@
         if(!response.ok||result.ok!==true)throw new Error(result.error||translateText('Nu s-a putut verifica codul promoțional.'));
         if(result.code!==code||![0,5,10,20,30,40,50].includes(result.discount))throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
         if(validationSequence!==promoValidationSequence)return;
-        activePromo={code:result.code,discount:result.discount};
+        activePromo={code:result.code,discount:result.discount,loyaltyMessage:result.loyaltyMessage||''};
         promoCodeInput.value=result.code;
-        promoMessage.textContent=result.discount===0
-          ?translateText('Cod aplicat. Reducerea la fiecare a cincea comandă se verifică la trimiterea comenzii.')
-          :currentLanguage==='ru'
-            ?`Промокод применён: скидка ${result.discount} леев на доставку.${result.loyaltyMessage?` ${translateText(result.loyaltyMessage)}`:''}`
-            :`${translateText('Cod aplicat: reducere')} ${result.discount} ${translateText('lei la livrare')}.${result.loyaltyMessage?` ${translateText(result.loyaltyMessage)}`:''}`;
+        promoMessage.textContent=promoApplicationMessage(activePromo);
         updateDeliveryPrice();
+        if(!localitySelect.value){
+          const localityControl=localityPickerTrigger||localitySelect;
+          localityControl.scrollIntoView({
+            behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
+            block:'center',
+          });
+        }
       }catch(error){
         if(validationSequence!==promoValidationSequence)return;
         activePromo=null;
