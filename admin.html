@@ -17,15 +17,16 @@
     button{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:#267ba5;color:#fff;font:700 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}
     button:disabled{opacity:.55;cursor:wait}
     #controls{margin-top:18px}
-    #statistics{margin:22px 0}
-    #statistics h2{margin:0;font-size:19px}
+    .admin-option{margin:10px 0;border:1px solid #d5e0e5;border-radius:14px;background:#fff}
+    .admin-option summary{padding:14px;font-size:17px;font-weight:700;cursor:pointer;list-style:none}
+    .admin-option summary::-webkit-details-marker{display:none}
+    .admin-option[open] summary{color:#267ba5}
+    .admin-option summary:focus-visible{outline:2px solid #267ba5;outline-offset:-3px;border-radius:14px}
+    .option-content{padding:0 14px 14px}
     #statistics-result{padding:12px;border-radius:12px;background:#e4f3e8;font-weight:750}
     #statistics-result p{margin:6px 0}
-    #site-settings{display:grid;gap:14px;margin:22px 0}
-    #site-settings h2{margin:0}
-    .settings-group{display:grid;gap:10px;padding:14px;border:1px solid #d5e0e5;border-radius:14px;background:#fff}
     .settings-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;align-items:center;gap:8px}
-    .settings-row input,.store-setting input,.settings-group textarea{margin:0}
+    .settings-row input,.store-setting input,.option-content textarea{margin:0}
     .settings-row button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
     .store-setting{display:grid;grid-template-columns:minmax(140px,1fr) auto 100px 100px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edf1f4}
     .store-setting label{display:flex;align-items:center;gap:6px;margin:0}
@@ -43,14 +44,12 @@
     .promo-options label:has(input:checked){border-color:#267ba5;background:#e4f3fa}
     .promo-enabled{display:flex;align-items:center;gap:8px}
     .promo-setting button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
-    .settings-group textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
+    .option-content textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
     #settings-message{min-height:20px;margin:0;color:#5e7387}
     @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.store-setting strong{grid-column:1/-1}}
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
-    #review-queue{display:grid;gap:12px;margin:22px 0}
-    #review-queue h2{margin:0;font-size:19px}
     .pending-review{padding:14px;border:1px solid #d5e0e5;border-radius:14px;background:#fff}
     .pending-review h3{margin:0 0 6px;font-size:16px}
     .pending-review p{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -71,47 +70,65 @@
       <button type="submit">Verifică parola</button>
     </form>
     <section id="controls" hidden>
-      <p id="state" role="status"></p>
-      <button id="toggle" type="button"></button>
-      <section id="statistics" aria-labelledby="statistics-heading">
-        <h2 id="statistics-heading">Statistica site-ului</h2>
+      <details class="admin-option">
+        <summary>Starea comenzilor</summary>
+        <div class="option-content">
+          <p id="state" role="status"></p>
+          <button id="toggle" type="button"></button>
+        </div>
+      </details>
+      <details id="statistics" class="admin-option">
+        <summary>Statistica site-ului</summary>
+        <div class="option-content">
         <button id="statistics-button" type="button">Vezi accesările</button>
         <button id="reset-visits" type="button">Resetează vizitele la zero</button>
         <p id="statistics-reset-message" role="status"></p>
         <div id="statistics-result" role="status" hidden></div>
         <p class="note">Vizitele și comenzile sunt numărate anonim, după ora Moldovei. Valorile de plată includ livrarea și exclud comenzile cu prețuri lipsă. Evenimentele se păstrează 400 de zile, fără nume sau adrese IP. Resetarea afectează doar numărul vizitelor; comenzile, vânzările și recenziile rămân neschimbate.</p>
         <p class="note">După autentificarea în administrație, vizitele de pe acest browser nu se mai numără. Alte browsere și dispozitive se numără normal.</p>
-      </section>
-      <section id="site-settings" aria-labelledby="settings-heading">
-        <h2 id="settings-heading">Setările site-ului</h2>
-        <fieldset class="settings-group">
-          <legend>Tarife și localități</legend>
+        </div>
+      </details>
+      <details id="review-queue" class="admin-option">
+        <summary>Recenzii în așteptare</summary>
+        <div class="option-content">
+          <p id="review-message" class="empty-reviews" role="status">Se încarcă recenziile…</p>
+          <div id="pending-reviews"></div>
+        </div>
+      </details>
+      <section id="site-settings" aria-label="Setările site-ului">
+        <details class="admin-option">
+          <summary>Tarife și localități</summary>
+          <div class="option-content">
           <div id="delivery-fees"></div>
           <button id="add-locality" type="button">Adaugă localitate</button>
           <button id="save-localities" type="button">Salvează setările localităților</button>
           <p id="localities-message" role="status"></p>
-        </fieldset>
-        <fieldset class="settings-group">
-          <legend>Program și disponibilitatea magazinelor</legend>
+          </div>
+        </details>
+        <details class="admin-option">
+          <summary>Program și disponibilitatea magazinelor</summary>
+          <div class="option-content">
           <p class="note">Programul setat se repetă zilnic, după ora Moldovei. Lasă orele necompletate dacă magazinul nu are program fix.</p>
           <div id="store-settings"></div>
-        </fieldset>
-        <fieldset class="settings-group">
-          <legend>Coduri promoționale</legend>
+          </div>
+        </details>
+        <details class="admin-option">
+          <summary>Coduri promoționale</summary>
+          <div class="option-content">
           <p class="note">Scrie codul, apoi alege o singură sumă: fie reducerea la fiecare comandă, fie bonusul la fiecare a cincea comandă. Bonusul se acordă pentru același cod și număr de telefon, la fiecare a cincea comandă acceptată. Reducerea nu poate depăși costul livrării.</p>
           <div id="promo-settings"></div>
           <button id="add-promo" type="button">Adaugă cod promoțional</button>
-        </fieldset>
-        <label class="settings-group" for="announcement">Anunț temporar pe site
-          <textarea id="announcement" maxlength="280" placeholder="Lasă gol pentru a ascunde anunțul"></textarea>
-        </label>
+          </div>
+        </details>
+        <details class="admin-option">
+          <summary>Anunț temporar pe site</summary>
+          <div class="option-content">
+            <label for="announcement">Textul anunțului</label>
+            <textarea id="announcement" maxlength="280" placeholder="Lasă gol pentru a ascunde anunțul"></textarea>
+          </div>
+        </details>
         <button id="save-settings" type="button">Salvează setările</button>
         <p id="settings-message" role="status"></p>
-      </section>
-      <section id="review-queue" aria-labelledby="review-heading">
-        <h2 id="review-heading">Recenzii în așteptare</h2>
-        <p id="review-message" class="empty-reviews" role="status">Se încarcă recenziile…</p>
-        <div id="pending-reviews"></div>
       </section>
       <button id="logout" type="button">Ieșire</button>
     </section>
