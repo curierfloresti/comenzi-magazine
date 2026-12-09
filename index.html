@@ -293,7 +293,6 @@
   <div class="winter-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
   <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><div class="app-downloads"><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă pentru Android</a><div class="ios-language-group"><button class="ios-download" id="ios-download" type="button" aria-haspopup="dialog">iOS<img src="./assets/ios-icon.jpeg" alt=""></button><div class="language-switch" role="group" aria-label="Limba"><button type="button" data-language="ro" aria-pressed="true" aria-label="Română">🇷🇴 RO</button><button type="button" data-language="ru" aria-pressed="false" aria-label="Русский">🇷🇺 RU</button></div></div></div></header>
   <aside id="admin-announcement" class="admin-announcement" role="status" hidden></aside>
-  <div id="notice" class="notice" role="status" aria-live="assertive"></div>
   <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><ol><li>Apasă pe butonul de partajare:<img class="ios-share" src="./assets/ios-share.jpeg" alt="Butonul de partajare"></li><li>Apoi apasă „Afișați mai multe”:<img class="ios-more" src="./assets/ios-more.jpeg" alt="Afișați mai multe"></li><li>Alege „Adăugați la ecranul principal”:<img src="./assets/ios-add-home.jpeg" alt="Adăugați la ecranul principal"></li></ol><form method="dialog"><button type="submit">Închide</button></form></dialog>
   <main>
     <section class="intro">
@@ -303,6 +302,7 @@
     </section>
     <form id="order-form">
       <section class="panel glass" aria-labelledby="store-heading">
+        <div id="notice" class="notice" role="status" aria-live="assertive"></div>
         <h2 class="step-title" id="store-heading"><span class="step">1</span> Alege magazinele și produsele</h2>
         <div class="stores" id="stores">
           <button class="store-card" type="button" data-store="Bravo" aria-pressed="false"><img src="assets/bravo-logo-optimized.webp" alt="Bravo"><strong>Bravo</strong><small data-store-description="Pizza și băuturi">Pizza și băuturi</small><span class="store-status"></span></button>
@@ -745,8 +745,10 @@
       notice.textContent=translateText(text);
     }
     function scrollToNotice(){
+      const stickyHeader=document.querySelector('.top');
+      const headerHeight=stickyHeader?.getBoundingClientRect().height||0;
       window.scrollTo({
-        top:0,
+        top:Math.max(0,notice.getBoundingClientRect().top+window.scrollY-headerHeight-12),
         behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
       });
     }
