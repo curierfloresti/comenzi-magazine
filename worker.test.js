@@ -335,6 +335,41 @@ test('requires D1 before validating promo codes or accepting new orders', async 
   assert.match((await readJson(orderResponse)).error, /D1/u);
 });
 
+test('selected-delivery promos allow a 5 lei discount on the second accepted order', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos = [{ code: 'SECOND5', enabled: true, discount: 0, reward: 5, rewardOrder: 2 }];
+  const saved = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST', password: PASSWORD, body: settings,
+  }), env);
+  assert.equal(saved.status, 200);
+
+  const validation = await worker.fetch(makeRequest('/promo/validate', {
+    method: 'POST', body: { code: 'SECOND5', phone: '+37360123456' },
+  }), env);
+  const validationResult = await readJson(validation);
+  assert.equal(validationResult.ok, true);
+  assert.equal(validationResult.reward, 5);
+  assert.equal(validationResult.rewardOrder, 2);
+
+  const order = deliveryFee => worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: {
+      name: 'Ana', phone: '+37360123456', locality: 'Florești', street: 'Strada 1', details: '',
+      deliveryFee, promoCode: 'SECOND5',
+      orders: [{ store: 'Samurai Sushi', items: 'Sushi — 100 lei' }],
+    },
+  }), env);
+  const firstOrder = await readJson(await order(50));
+  assert.equal(firstOrder.loyaltyBonus, 0);
+  const secondOrder = await readJson(await order(45));
+  assert.equal(secondOrder.deliveryDiscount, 5);
+  assert.equal(secondOrder.loyaltyBonus, 5);
+});
+
 test('promo discounts apply only to delivery and reward every fifth confirmed order per phone', async t => {
   const env = createEnv();
   env.TELEGRAM_BOT_TOKEN = 'test-token';
@@ -408,7 +443,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   const cappedResult = await readJson(cappedFifth);
   assert.equal(cappedResult.deliveryDiscount, 50);
   assert.equal(cappedResult.loyaltyBonus, 20);
-  assert.match(telegramMessages.at(-1), /include bonusul pentru a 5-a comandă: 20 lei/u);
+  assert.match(telegramMessages.at(-1), /include reducerea pentru livrarea a 5-a: 20 lei/u);
 });
 
 test('promo validation and orders do not restrict the phone prefix', async () => {

@@ -6,7 +6,7 @@ const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
-const PROMO_REWARD_USED_MESSAGE = 'Bonusul pentru acest cod a fost deja folosit cu acest număr de telefon. Folosește un alt cod promoțional.';
+const PROMO_REWARD_USED_MESSAGE = 'Reducerea pentru acest cod a fost deja folosită cu acest număr de telefon. Folosește un alt cod promoțional.';
 const PROMO_ENTRY_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
@@ -33,7 +33,7 @@ const DEFAULT_STORE_SETTINGS = {
   'Casa perfectă și curată': { enabled: true, opening: '09:00', closing: '19:00' },
 };
 const PROMO_DISCOUNTS = [0, 5, 10, 20, 30, 40, 50];
-const PROMO_REWARDS = [0, 10, 20, 30, 40, 50];
+const PROMO_REWARDS = [0, 5, 10, 20, 30, 40, 50];
 
 function validateAdminSettings(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)
@@ -902,7 +902,7 @@ export default {
       `Localitate: ${order.locality}`,
       productAmountLine,
       promoCode ? `Cod promoțional: ${promoCode}` : '',
-      deliveryDiscount ? `Reducere la livrare: −${deliveryDiscount} lei${promoProgress.appliedLoyaltyBonus ? ` (include bonusul pentru a ${promoProgress.rewardOrder}-a comandă: ${promoProgress.appliedLoyaltyBonus} lei)` : ''}` : '',
+      deliveryDiscount ? `Reducere la livrare: −${deliveryDiscount} lei${promoProgress.appliedLoyaltyBonus ? ` (include reducerea pentru livrarea a ${promoProgress.rewardOrder}-a: ${promoProgress.appliedLoyaltyBonus} lei)` : ''}` : '',
       `Livrare: ${expectedFee} lei`,
       storeSurcharge
         ? `Adaos pentru ${orders.length - 1} ${orders.length === 2 ? 'magazin suplimentar' : 'magazine suplimentare'}: ${storeSurcharge} lei`
