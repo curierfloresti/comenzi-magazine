@@ -311,7 +311,7 @@
         const expiry=document.createElement('p');
         expiry.textContent=entry.expiresAt
           ?`Expiră în ${entry.daysRemaining} ${entry.daysRemaining===1?'zi':'zile'} · ${new Date(entry.expiresAt).toLocaleString('ro-MD')}`
-          :'Perioada de 30 de zile începe la prima comandă';
+          :'';
         card.append(heading,type,expiry);
         promoEntriesList.append(card);
       }

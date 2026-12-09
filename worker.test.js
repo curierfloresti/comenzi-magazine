@@ -374,7 +374,8 @@ test('one phone can reserve one code for 30 days and selected discounts track la
   assert.equal(validationResult.reward, 5);
   assert.equal(validationResult.rewardOrder, 2);
   assert.equal(validationResult.ordersUntilReward, 2);
-  assert.equal(validationResult.expiresAt, null);
+  assert.ok(validationResult.expiresAt - Date.now() > 29 * 24 * 60 * 60 * 1000);
+  const expirationFromApplication = validationResult.expiresAt;
 
   const otherCode = await worker.fetch(makeRequest('/promo/validate', {
     method: 'POST', body: { code: 'OTHER5', phone: '+37360123456' },
@@ -393,7 +394,7 @@ test('one phone can reserve one code for 30 days and selected discounts track la
   const firstOrder = await readJson(firstOrderResponse);
   assert.equal(firstOrder.loyaltyBonus, 0);
   assert.equal(firstOrder.promoStatus.ordersUntilReward, 1);
-  assert.ok(firstOrder.promoStatus.expiresAt > Date.now());
+  assert.equal(firstOrder.promoStatus.expiresAt, expirationFromApplication);
   const firstExpiry = firstOrder.promoStatus.expiresAt;
   const secondOrder = await readJson(await order(45));
   assert.equal(secondOrder.deliveryDiscount, 5);
@@ -470,7 +471,7 @@ test('promo discounts apply once and scheduled rewards apply at the configured d
   assert.equal(validationResult.discount, 5);
   assert.equal(validationResult.reward, 20);
   assert.equal(validationResult.rewardOrder, 5);
-  assert.equal(validationResult.expiresAt, null);
+  assert.ok(validationResult.expiresAt > Date.now());
 
   const telegramMessages = [];
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
@@ -597,7 +598,7 @@ test('promo codes can apply instant discounts or rewards at the configured deliv
     assert.equal(validation.discount, discount);
     assert.equal(validation.reward, code === 'EVERY' ? 0 : code === 'FIFTH' ? 20 : 10);
     assert.equal(validation.rewardOrder, code === 'EVERY' ? null : 5);
-    assert.equal(validation.expiresAt, null);
+    assert.ok(validation.expiresAt > Date.now());
     const orderCount = code === 'EVERY' ? 6 : 5;
     for (let index = 1; index <= orderCount; index += 1) {
       const body = {
@@ -655,18 +656,27 @@ test('promo entries expire after 30 days and a new window resets only that code 
   const firstValidation = await readJson(await validate('FOURTH'));
   assert.equal(firstValidation.rewardOrder, 4);
   assert.equal(firstValidation.reward, 20);
-  assert.equal(firstValidation.expiresAt, null);
+  assert.ok(firstValidation.expiresAt - Date.now() > 29 * 24 * 60 * 60 * 1000);
 
   const secondValidation = await readJson(await validate('FOURTH'));
   assert.equal(secondValidation.expiresAt, firstValidation.expiresAt);
   const secondCode = await validate('INSTANT');
   assert.equal(secondCode.status, 409);
+  const entry = [...env.PROMO_DB.entries.values()].find(record => record.code === 'FOURTH');
+  entry.entered_at = Date.now() - 15 * 24 * 60 * 60 * 1000 - 60 * 1000;
+  entry.expires_at = entry.entered_at + 30 * 24 * 60 * 60 * 1000;
+  const midWindowValidation = await readJson(await validate('FOURTH'));
+  assert.equal(midWindowValidation.expiresAt, entry.expires_at);
+  assert.ok(midWindowValidation.expiresAt - Date.now() > 14 * 24 * 60 * 60 * 1000);
+  assert.ok(midWindowValidation.expiresAt - Date.now() < 15 * 24 * 60 * 60 * 1000);
+  assert.equal((await validate('INSTANT')).status, 409);
   const adminList = await worker.fetch(makeRequest('/admin/promo-entries', { password: PASSWORD }), env);
   assert.equal(adminList.status, 200);
   const entries = (await readJson(adminList)).entries;
   assert.equal(entries.length, 1);
   assert.ok(entries.some(entry => entry.code === 'FOURTH' && entry.phone === phone && entry.rewardOrder === 4));
-  assert.equal(entries[0].expiresAt, null);
+  assert.equal(entries[0].expiresAt, entry.expires_at);
+  assert.ok(entries[0].daysRemaining > 0);
   assert.equal((await worker.fetch(makeRequest('/admin/promo-entries'), env)).status, 401);
 
   const submitOrder = async deliveryFee => worker.fetch(makeRequest('/', {
@@ -682,20 +692,19 @@ test('promo entries expire after 30 days and a new window resets only that code 
     assert.equal(response.status, 200);
     assert.equal((await readJson(response)).loyaltyBonus, 0);
   }
-  const firstExpiry = [...env.PROMO_DB.entries.values()][0].expires_at;
+  const firstExpiry = entry.expires_at;
   assert.ok(firstExpiry < Number.MAX_SAFE_INTEGER);
   const fourthOrder = await submitOrder(30);
   assert.equal(fourthOrder.status, 200);
   assert.equal((await readJson(fourthOrder)).loyaltyBonus, 20);
   assert.equal([...env.PROMO_DB.entries.values()][0].expires_at, firstExpiry);
 
-  const entry = [...env.PROMO_DB.entries.values()].find(record => record.code === 'FOURTH');
   entry.expires_at = Date.now() - 1;
   const expiredOrder = await submitOrder(50);
   assert.equal(expiredOrder.status, 409);
 
   const renewed = await readJson(await validate('FOURTH'));
-  assert.equal(renewed.expiresAt, null);
+  assert.ok(renewed.expiresAt > Date.now());
   for (let index = 0; index < 3; index += 1) {
     assert.equal((await readJson(await submitOrder(50))).loyaltyBonus, 0);
   }
