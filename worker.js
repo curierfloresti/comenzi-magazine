@@ -1003,9 +1003,8 @@ export default {
       '',
       `Client: ${order.name.trim()}`,
       `Telefon: ${order.phone.trim()}`,
-      localityLine,
       productAmountLine,
-      promoCode ? `Cod promoțional: ${promoCode}` : '',
+      deliveryDiscount > 0 && promoCode ? `Cod promoțional: ${promoCode}` : '',
       deliveryDiscount ? `Reducere la livrare: −${deliveryDiscount} lei${promoProgress.appliedLoyaltyBonus ? ` (include reducerea pentru livrarea a ${promoProgress.rewardOrder}-a: ${promoProgress.appliedLoyaltyBonus} lei)` : ''}` : '',
       `Livrare: ${expectedFee} lei`,
       storeSurcharge
@@ -1013,6 +1012,7 @@ export default {
         : '',
       `Adresă: ${order.street.trim()}`,
       order.details.trim() ? `Detalii: ${order.details.trim()}` : '',
+      localityLine,
       paymentTotalLine,
     ].filter(Boolean).join('\n');
     const localityOffset = text.indexOf(localityLine);

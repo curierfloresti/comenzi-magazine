@@ -355,7 +355,11 @@ test('one phone can reserve one code for 30 days and selected discounts track la
   const env = createEnv();
   env.TELEGRAM_BOT_TOKEN = 'test-token';
   env.TELEGRAM_CHAT_ID = 'test-chat';
-  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const telegramMessages = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    telegramMessages.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  });
   const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
   settings.promos = [
     { code: 'SECOND5', enabled: true, discount: 0, reward: 5, rewardOrder: 2 },
@@ -395,12 +399,18 @@ test('one phone can reserve one code for 30 days and selected discounts track la
   assert.equal(firstOrder.loyaltyBonus, 0);
   assert.equal(firstOrder.promoStatus.ordersUntilReward, 1);
   assert.equal(firstOrder.promoStatus.expiresAt, expirationFromApplication);
+  assert.doesNotMatch(telegramMessages.at(-1).text, /Cod promoțional:/u);
+  assert.match(telegramMessages.at(-1).text, /Localitate: Florești\nTOTAL DE PLATĂ:/u);
+  assert.ok(telegramMessages.at(-1).entities.some(entity =>
+    entity.type === 'bold'
+    && telegramMessages.at(-1).text.slice(entity.offset, entity.offset + entity.length) === 'Localitate: Florești'));
   const firstExpiry = firstOrder.promoStatus.expiresAt;
   const secondOrder = await readJson(await order(45));
   assert.equal(secondOrder.deliveryDiscount, 5);
   assert.equal(secondOrder.loyaltyBonus, 5);
   assert.equal(secondOrder.promoStatus.used, true);
   assert.equal(secondOrder.promoStatus.expiresAt, firstExpiry);
+  assert.match(telegramMessages.at(-1).text, /Cod promoțional: SECOND5/u);
 
   const statusResponse = await worker.fetch(makeRequest('/promo/status', {
     method: 'POST', body: { phone: '+37360123456' },
