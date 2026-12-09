@@ -474,8 +474,11 @@ test('promo discounts apply once and scheduled rewards apply at the configured d
   assert.ok(validationResult.expiresAt > Date.now());
 
   const telegramMessages = [];
+  const telegramPayloads = [];
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
-    telegramMessages.push(JSON.parse(options.body).text);
+    const payload = JSON.parse(options.body);
+    telegramPayloads.push(payload);
+    telegramMessages.push(payload.text);
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   });
   const baseOrder = {
@@ -506,6 +509,9 @@ test('promo discounts apply once and scheduled rewards apply at the configured d
   assert.equal(fifthOrder.deliveryDiscount, 20);
   assert.equal(fifthOrder.loyaltyBonus, 20);
   assert.match(telegramMessages.at(-1), /Reducere la livrare: −20 lei/u);
+  assert.ok(telegramPayloads.at(-1).entities.some(entity =>
+    entity.type === 'bold'
+    && telegramPayloads.at(-1).text.slice(entity.offset, entity.offset + entity.length) === 'Localitate: Florești'));
   const promoOrders = [...env.PROMO_DB.orders.values()].filter(order => order.promo_code === 'SHIP10' && order.status === 'accepted');
   assert.equal(promoOrders.length, 5);
   assert.ok(promoOrders.every(order => !JSON.stringify(order).includes('37360123456')));

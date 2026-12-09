@@ -992,6 +992,7 @@ export default {
       }
     }
 
+    const localityLine = `Localitate: ${order.locality}`;
     const text = [
       '🛍 COMANDĂ NOUĂ',
       ...orders.flatMap(entry => [
@@ -1002,7 +1003,7 @@ export default {
       '',
       `Client: ${order.name.trim()}`,
       `Telefon: ${order.phone.trim()}`,
-      `Localitate: ${order.locality}`,
+      localityLine,
       productAmountLine,
       promoCode ? `Cod promoțional: ${promoCode}` : '',
       deliveryDiscount ? `Reducere la livrare: −${deliveryDiscount} lei${promoProgress.appliedLoyaltyBonus ? ` (include reducerea pentru livrarea a ${promoProgress.rewardOrder}-a: ${promoProgress.appliedLoyaltyBonus} lei)` : ''}` : '',
@@ -1014,6 +1015,7 @@ export default {
       order.details.trim() ? `Detalii: ${order.details.trim()}` : '',
       paymentTotalLine,
     ].filter(Boolean).join('\n');
+    const localityOffset = text.indexOf(localityLine);
     const paymentTotalOffset = text.length - paymentTotalLine.length;
     const reviewToken = crypto.randomUUID();
     const reviewOrderKey = await getReviewOrderKey(reviewToken);
@@ -1063,7 +1065,10 @@ export default {
         body: JSON.stringify({
           chat_id: env.TELEGRAM_CHAT_ID,
           text,
-          entities: [{ type: 'bold', offset: paymentTotalOffset, length: paymentTotalLine.length }],
+          entities: [
+            { type: 'bold', offset: localityOffset, length: localityLine.length },
+            { type: 'bold', offset: paymentTotalOffset, length: paymentTotalLine.length },
+          ],
         }),
       });
     } catch {
