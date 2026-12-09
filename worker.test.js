@@ -296,7 +296,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   env.ORDERS_ADMIN_PASSWORD = 'rotated-admin-password';
   const fifthResponse = await worker.fetch(makeRequest('/', {
     method: 'POST',
-    body: { ...baseOrder, phone: '+373 60 123 456' },
+    body: { ...baseOrder, phone: '060123456' },
   }), env);
   assert.equal(fifthResponse.status, 200);
   const fifthOrder = await readJson(fifthResponse);
@@ -318,7 +318,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   assert.match(telegramMessages.at(-1), /include bonusul pentru a cincea comandă: 20 lei/u);
 });
 
-test('promo validation and orders require a +373 phone number with eight digits', async () => {
+test('promo validation and orders accept only Moldova mobile numbers starting with 06 or +3736', async () => {
   const env = createEnv();
   const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
   settings.promos = [{ code: 'SHIP10', enabled: true, discount: 10, reward: 0 }];
@@ -329,14 +329,14 @@ test('promo validation and orders require a +373 phone number with eight digits'
   }), env);
   assert.equal(saved.status, 200);
 
-  const invalidPhones = ['060123456', '+3736012345', '+373601234567'];
+  const invalidPhones = ['071234567', '+37371234567', '+37391234567', '06123456', '+373612345678'];
   for (const phone of invalidPhones) {
     const promoResponse = await worker.fetch(makeRequest('/promo/validate', {
       method: 'POST',
       body: { code: 'SHIP10', phone },
     }), env);
     assert.equal(promoResponse.status, 400);
-    assert.equal((await readJson(promoResponse)).error, 'Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+    assert.equal((await readJson(promoResponse)).error, 'Numărul de telefon trebuie să fie în formatul 06 urmat de 7 cifre sau +3736 urmat de 7 cifre.');
 
     const orderResponse = await worker.fetch(makeRequest('/', {
       method: 'POST',
@@ -351,7 +351,7 @@ test('promo validation and orders require a +373 phone number with eight digits'
       },
     }), env);
     assert.equal(orderResponse.status, 400);
-    assert.equal((await readJson(orderResponse)).error, 'Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+    assert.equal((await readJson(orderResponse)).error, 'Numărul de telefon trebuie să fie în formatul 06 urmat de 7 cifre sau +3736 urmat de 7 cifre.');
   }
 });
 

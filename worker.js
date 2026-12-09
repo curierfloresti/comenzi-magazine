@@ -99,10 +99,9 @@ async function getAdminSettings(env) {
 
 function normalizeMoldovaPhone(phone) {
   const normalized = typeof phone === 'string' ? phone.replace(/[\s()-]/gu, '') : '';
-  if (!/^\+373\d{8}$/u.test(normalized)) {
-    throw new Error('Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
-  }
-  return normalized;
+  if (/^06\d{7}$/u.test(normalized)) return `+373${normalized.slice(1)}`;
+  if (/^\+3736\d{7}$/u.test(normalized)) return normalized;
+  throw new Error('Numărul de telefon trebuie să fie în formatul 06 urmat de 7 cifre sau +3736 urmat de 7 cifre.');
 }
 
 async function getPromoCustomerHash(phone, env) {
