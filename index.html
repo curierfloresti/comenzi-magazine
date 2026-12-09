@@ -791,8 +791,8 @@
             :`Mai ai ${result.promoStatus.ordersUntilReward} ${result.promoStatus.ordersUntilReward===1?'livrare':'livrări'} până la reducerea de ${result.promoStatus.reward} lei la livrarea a ${result.promoStatus.rewardOrder}-a.`);
         }else if(result.promoStatus.used){
           parts.push(currentLanguage==='ru'
-            ?'Промокод использован. Другой код можно ввести через 30 дней после первого заказа.'
-            :'Codul a fost folosit. Alt cod poate fi introdus după 30 de zile de la prima comandă.');
+            ?'Промокод использован. Другой код можно ввести после истечения 30 дней со дня применения.'
+            :'Codul a fost folosit. Alt cod poate fi introdus după expirarea celor 30 de zile de la aplicare.');
         }
       }
       if(result.statisticsRecorded===false)parts.push(translateText('Statistica comenzilor nu s-a putut actualiza.'));
@@ -1700,8 +1700,8 @@
         :'';
       let text=promo.used
         ?currentLanguage==='ru'
-          ?`Промокод ${promo.code} уже использован. Другой код можно будет ввести после 30 дней.`
-          :`Codul ${promo.code} a fost folosit. Alt cod poate fi introdus după expirarea celor 30 de zile.`
+          ?`Промокод ${promo.code} уже использован. Другой код можно будет ввести после истечения 30 дней со дня применения.`
+          :`Codul ${promo.code} a fost folosit. Alt cod poate fi introdus după expirarea celor 30 de zile de la aplicare.`
         :promo.discount===0
         ?`${currentLanguage==='ru'?'Промокод применён.':'Cod aplicat.'}${rewardMessage}`
         :currentLanguage==='ru'

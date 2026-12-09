@@ -151,7 +151,7 @@ async function getPromoProgress(env, promo, entry) {
     customerHash: entry.customerHash,
     entryId: entry.id,
     rewardUsed,
-    expiresAt: entry.firstOrderAt ? entry.expiresAt : null,
+    expiresAt: entry.expiresAt,
   };
 }
 
@@ -169,20 +169,6 @@ async function updateOrderRecordStatus(env, id, status, acceptedAt = null) {
     return true;
   } catch (error) {
     console.error(`Comanda ${id} a fost trimisă, dar starea ei nu s-a putut salva în D1:`, error);
-    return false;
-  }
-}
-
-async function startPromoEntryWindow(env, entryId, startedAt) {
-  try {
-    await env.PROMO_DB.prepare(`
-      UPDATE promo_entries
-      SET first_order_at = ?, expires_at = ?
-      WHERE id = ? AND first_order_at IS NULL
-    `).bind(startedAt, startedAt + PROMO_ENTRY_DURATION_MS, entryId).run();
-    return true;
-  } catch (error) {
-    console.error(`Nu am putut porni perioada promoțională pentru intrarea ${entryId}:`, error);
     return false;
   }
 }
@@ -219,7 +205,7 @@ async function getPromoEntry(env, promo, phone, create = false) {
       promo.reward,
       promo.rewardOrder,
       now,
-      Number.MAX_SAFE_INTEGER,
+      now + PROMO_ENTRY_DURATION_MS,
     ).run();
   }
   const row = await env.PROMO_DB.prepare(`
@@ -543,7 +529,7 @@ export default {
           completedOrders: progress.completedOrders,
           ordersUntilReward: progress.ordersUntilReward,
           used: progress.rewardUsed || progress.discountUsed,
-          expiresAt: entry.firstOrderAt ? entry.expiresAt : null,
+          expiresAt: entry.expiresAt,
         }, 200, origin);
       } catch (error) {
         const invalidPhone = isPromoPhoneError(error);
@@ -729,10 +715,8 @@ export default {
             reward: entry.reward,
             rewardOrder: entry.reward_order,
             enteredAt: entry.entered_at,
-            expiresAt: entry.first_order_at ? entry.expires_at : null,
-            daysRemaining: entry.first_order_at
-              ? Math.max(1, Math.ceil((entry.expires_at - now) / (24 * 60 * 60 * 1000)))
-              : null,
+            expiresAt: entry.expires_at,
+            daysRemaining: Math.max(1, Math.ceil((entry.expires_at - now) / (24 * 60 * 60 * 1000))),
           })),
         }, 200, origin);
       } catch {
@@ -1095,9 +1079,6 @@ export default {
     }
     const acceptedAt = Date.now();
     const orderRecorded = await updateOrderRecordStatus(env, orderRecordId, 'accepted', acceptedAt);
-    const promoWindowStarted = promoProgress && orderRecorded
-      ? await startPromoEntryWindow(env, promoProgress.entryId, acceptedAt)
-      : true;
     let promoStatus = null;
     if (promoProgress && orderRecorded) {
       const completedOrders = promoProgress.completedOrders + 1;
@@ -1111,7 +1092,7 @@ export default {
         completedOrders,
         ordersUntilReward: Math.max(0, promoProgress.rewardOrder - completedOrders),
         used: rewardUsed || discountUsed,
-        expiresAt: promoProgress.expiresAt ?? acceptedAt + PROMO_ENTRY_DURATION_MS,
+        expiresAt: promoProgress.expiresAt,
       };
     }
     let statisticsRecorded = true;
@@ -1130,7 +1111,7 @@ export default {
       reviewToken,
       orderRecorded,
       statisticsRecorded,
-      promoRecorded: !promoProgress || (orderRecorded && promoWindowStarted),
+      promoRecorded: !promoProgress || orderRecorded,
       promoCode: promoProgress?.code || '',
       promoStatus,
       deliveryDiscount,
