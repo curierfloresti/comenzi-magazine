@@ -40,10 +40,76 @@ class MemoryKV {
   }
 }
 
+class MemoryD1 {
+  constructor() {
+    this.entries = new Map();
+    this.orders = new Map();
+  }
+
+  prepare(query) {
+    return {
+      bind: (...values) => ({
+        run: async () => {
+          if (query.includes('DELETE FROM promo_entries')) {
+            for (const [key, entry] of this.entries) {
+              if (entry.expires_at <= values[0]) this.entries.delete(key);
+            }
+            return { success: true };
+          }
+          if (query.includes('INSERT INTO orders')) {
+            const [id, promo_entry_id, promo_code, delivery_fee, delivery_discount, loyalty_bonus, created_at] = values;
+            this.orders.set(id, {
+              id, status: 'pending', promo_entry_id, promo_code,
+              delivery_fee, delivery_discount, loyalty_bonus, created_at, accepted_at: null,
+            });
+            return { success: true };
+          }
+          if (query.includes('UPDATE orders')) {
+            const [status, accepted_at, id] = values;
+            const order = this.orders.get(id);
+            if (order) Object.assign(order, { status, accepted_at });
+            return { success: true, meta: { changes: order ? 1 : 0 } };
+          }
+          const [id, phone_hash, phone, code, promo_type, discount, reward, reward_order, entered_at, expires_at] = values;
+          const key = `${phone_hash}:${code}`;
+          const existing = this.entries.get(key);
+          if (!existing || existing.expires_at <= entered_at) {
+            this.entries.set(key, {
+              id, phone_hash, phone, code, promo_type, discount, reward, reward_order, entered_at, expires_at,
+            });
+          }
+          return { success: true };
+        },
+        first: async () => {
+          if (query.includes('SELECT COUNT(*) AS completed_orders')) {
+            const [entryId] = values;
+            const orders = [...this.orders.values()]
+              .filter(order => order.promo_entry_id === entryId && order.status === 'accepted');
+            return {
+              completed_orders: orders.length,
+              reward_used: orders.some(order => order.loyalty_bonus > 0) ? 1 : 0,
+            };
+          }
+          const [phoneHash, code, now] = values;
+          const entry = this.entries.get(`${phoneHash}:${code}`);
+          return entry?.expires_at > now ? { ...entry } : null;
+        },
+        all: async () => ({
+          results: [...this.entries.values()]
+            .filter(entry => entry.expires_at > values[0])
+            .sort((left, right) => left.expires_at - right.expires_at)
+            .map(entry => ({ ...entry })),
+        }),
+      }),
+    };
+  }
+}
+
 function createEnv() {
   return {
     ORDERS_STATUS: new MemoryKV(),
     ORDERS_ADMIN_PASSWORD: PASSWORD,
+    PROMO_DB: new MemoryD1(),
   };
 }
 
@@ -246,10 +312,33 @@ test('admin settings reject invalid delivery fees and store hours', async () => 
     body: settings,
   }), env);
   assert.equal(invalidHours.status, 400);
+
+  settings.stores.Farmacie.opening = '09:00';
+  settings.stores.Farmacie.closing = '19:30';
+  settings.promos = [{ code: 'BADORDER', enabled: true, discount: 0, reward: 10, rewardOrder: 11 }];
+  const invalidRewardThreshold = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST', password: PASSWORD, body: settings,
+  }), env);
+  assert.equal(invalidRewardThreshold.status, 400);
+});
+
+test('requires D1 before validating promo codes or accepting new orders', async () => {
+  const env = createEnv();
+  env.PROMO_DB = undefined;
+  const promoResponse = await worker.fetch(makeRequest('/promo/validate', {
+    method: 'POST', body: { code: 'SHIP10', phone: '061234567' },
+  }), env);
+  assert.equal(promoResponse.status, 503);
+
+  const orderResponse = await worker.fetch(makeRequest('/', { method: 'POST', body: {} }), env);
+  assert.equal(orderResponse.status, 503);
+  assert.match((await readJson(orderResponse)).error, /D1/u);
 });
 
 test('promo discounts apply only to delivery and reward every fifth confirmed order per phone', async t => {
   const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
   const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
   settings.promos.push({ code: 'SHIP10', enabled: true, discount: 5, reward: 20 });
   settings.promos.push({ code: 'CAP30', enabled: true, discount: 30, reward: 50 });
@@ -264,16 +353,15 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
     method: 'POST',
     body: { code: 'ship10', phone: '+37360123456' },
   }), env);
-  assert.deepEqual(await readJson(validation), {
-    ok: true,
-    code: 'SHIP10',
-    discount: 5,
-    loyaltyMessage: 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.',
-  });
+  const validationResult = await readJson(validation);
+  assert.equal(validationResult.ok, true);
+  assert.equal(validationResult.code, 'SHIP10');
+  assert.equal(validationResult.discount, 5);
+  assert.equal(validationResult.reward, 20);
+  assert.equal(validationResult.rewardOrder, 5);
+  assert.ok(validationResult.expiresAt > Date.now());
 
   const telegramMessages = [];
-  env.TELEGRAM_BOT_TOKEN = 'test-token';
-  env.TELEGRAM_CHAT_ID = 'test-chat';
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     telegramMessages.push(JSON.parse(options.body).text);
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
@@ -303,9 +391,14 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   assert.equal(fifthOrder.deliveryDiscount, 25);
   assert.equal(fifthOrder.loyaltyBonus, 20);
   assert.match(telegramMessages.at(-1), /Reducere la livrare: −25 lei/u);
-  assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:SHIP10:')).length, 5);
-  assert.ok([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:')).every(key => !key.includes('37360123456')));
+  const promoOrders = [...env.PROMO_DB.orders.values()].filter(order => order.promo_code === 'SHIP10' && order.status === 'accepted');
+  assert.equal(promoOrders.length, 5);
+  assert.ok(promoOrders.every(order => !JSON.stringify(order).includes('37360123456')));
   const cappedOrder = { ...baseOrder, phone: '+37360987654', promoCode: 'CAP30', deliveryFee: 20 };
+  assert.equal((await worker.fetch(makeRequest('/promo/validate', {
+    method: 'POST',
+    body: { code: 'CAP30', phone: cappedOrder.phone },
+  }), env)).status, 200);
   for (let index = 0; index < 4; index += 1) {
     const response = await worker.fetch(makeRequest('/', { method: 'POST', body: cappedOrder }), env);
     assert.equal(response.status, 200);
@@ -315,7 +408,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   const cappedResult = await readJson(cappedFifth);
   assert.equal(cappedResult.deliveryDiscount, 50);
   assert.equal(cappedResult.loyaltyBonus, 20);
-  assert.match(telegramMessages.at(-1), /include bonusul pentru a cincea comandă: 20 lei/u);
+  assert.match(telegramMessages.at(-1), /include bonusul pentru a 5-a comandă: 20 lei/u);
 });
 
 test('promo validation and orders do not restrict the phone prefix', async () => {
@@ -354,7 +447,7 @@ test('promo validation and orders do not restrict the phone prefix', async () =>
   }
 });
 
-test('promo codes can apply only to every order or only to every fifth order', async t => {
+test('promo codes can apply instant discounts or rewards at the configured delivery count', async t => {
   const env = createEnv();
   env.TELEGRAM_BOT_TOKEN = 'test-token';
   env.TELEGRAM_CHAT_ID = 'test-chat';
@@ -366,13 +459,19 @@ test('promo codes can apply only to every order or only to every fifth order', a
     { code: 'EVERY', enabled: true, discount: 10, reward: 0 },
   ];
   assert.equal((await worker.fetch(makeRequest('/admin/settings', { method: 'POST', password: PASSWORD, body: settings }), env)).status, 200);
-  for (const [code, discount, message] of [
-    ['FIFTH', 0, 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.'],
-    ['FIFTH2', 0, 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.'],
-    ['EVERY', 10, ''],
+  for (const [code, discount] of [
+    ['FIFTH', 0],
+    ['FIFTH2', 0],
+    ['EVERY', 10],
   ]) {
     const response = await worker.fetch(makeRequest('/promo/validate', { method: 'POST', body: { code, phone: '+37360123456' } }), env);
-    assert.deepEqual(await readJson(response), { ok: true, code, discount, loyaltyMessage: message });
+    const validation = await readJson(response);
+    assert.equal(validation.ok, true);
+    assert.equal(validation.code, code);
+    assert.equal(validation.discount, discount);
+    assert.equal(validation.reward, code === 'EVERY' ? 0 : code === 'FIFTH' ? 20 : 10);
+    assert.equal(validation.rewardOrder, code === 'EVERY' ? null : 5);
+    assert.ok(validation.expiresAt > Date.now());
     const orderCount = code === 'EVERY' ? 6 : 5;
     for (let index = 1; index <= orderCount; index += 1) {
       const body = {
@@ -406,6 +505,70 @@ test('promo codes can apply only to every order or only to every fifth order', a
   assert.match((await readJson(reusedPromoOrder)).error, /Folosește un alt cod promoțional/u);
   settings.promos.push({ code: 'NONE', enabled: true, discount: 0, reward: 0 });
   assert.equal((await worker.fetch(makeRequest('/admin/settings', { method: 'POST', password: PASSWORD, body: settings }), env)).status, 400);
+});
+
+test('promo entries expire after 30 days and a new window resets only that code phone progress', async t => {
+  const env = createEnv();
+  env.TELEGRAM_BOT_TOKEN = 'test-token';
+  env.TELEGRAM_CHAT_ID = 'test-chat';
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos = [
+    { code: 'FOURTH', enabled: true, discount: 0, reward: 20, rewardOrder: 4 },
+    { code: 'INSTANT', enabled: true, discount: 10, reward: 0 },
+  ];
+  assert.equal((await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST', password: PASSWORD, body: settings,
+  }), env)).status, 200);
+
+  const phone = '+373 60 123 456';
+  const validate = async code => worker.fetch(makeRequest('/promo/validate', {
+    method: 'POST', body: { code, phone },
+  }), env);
+  const firstValidation = await readJson(await validate('FOURTH'));
+  assert.equal(firstValidation.rewardOrder, 4);
+  assert.equal(firstValidation.reward, 20);
+  assert.ok(firstValidation.expiresAt - Date.now() > 29 * 24 * 60 * 60 * 1000);
+
+  const secondValidation = await readJson(await validate('FOURTH'));
+  assert.equal(secondValidation.expiresAt, firstValidation.expiresAt);
+  await validate('INSTANT');
+  const adminList = await worker.fetch(makeRequest('/admin/promo-entries', { password: PASSWORD }), env);
+  assert.equal(adminList.status, 200);
+  const entries = (await readJson(adminList)).entries;
+  assert.equal(entries.length, 2);
+  assert.ok(entries.some(entry => entry.code === 'FOURTH' && entry.phone === phone && entry.rewardOrder === 4));
+  assert.ok(entries.some(entry => entry.code === 'INSTANT' && entry.type === 'instant' && entry.daysRemaining === 30));
+  assert.equal((await worker.fetch(makeRequest('/admin/promo-entries'), env)).status, 401);
+
+  const submitOrder = async deliveryFee => worker.fetch(makeRequest('/', {
+    method: 'POST',
+    body: {
+      name: 'Ana', phone, locality: 'Florești', street: 'Strada 1', details: '',
+      deliveryFee, promoCode: 'FOURTH',
+      orders: [{ store: 'Samurai Sushi', items: 'Sushi — 100 lei' }],
+    },
+  }), env);
+  for (let index = 0; index < 3; index += 1) {
+    const response = await submitOrder(50);
+    assert.equal(response.status, 200);
+    assert.equal((await readJson(response)).loyaltyBonus, 0);
+  }
+  const fourthOrder = await submitOrder(30);
+  assert.equal(fourthOrder.status, 200);
+  assert.equal((await readJson(fourthOrder)).loyaltyBonus, 20);
+
+  const entry = [...env.PROMO_DB.entries.values()].find(record => record.code === 'FOURTH');
+  entry.expires_at = Date.now() - 1;
+  const expiredOrder = await submitOrder(50);
+  assert.equal(expiredOrder.status, 409);
+
+  const renewed = await readJson(await validate('FOURTH'));
+  assert.ok(renewed.expiresAt > firstValidation.expiresAt);
+  for (let index = 0; index < 3; index += 1) {
+    assert.equal((await readJson(await submitOrder(50))).loyaltyBonus, 0);
+  }
+  assert.equal((await readJson(await submitOrder(30))).loyaltyBonus, 20);
 });
 
 test('reviews stay private until approved by an authenticated admin', async () => {

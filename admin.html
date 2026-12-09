@@ -51,6 +51,9 @@
     .promo-options label:has(input:checked){border-color:#267ba5;background:#e4f3fa}
     .promo-enabled{display:flex;align-items:center;gap:8px}
     .promo-setting button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
+    .promo-entrant{margin:10px 0;padding:12px;border:1px solid #d5e0e5;border-radius:12px;background:#fff}
+    .promo-entrant h3{margin:0 0 8px;font-size:16px}
+    .promo-entrant p{margin:5px 0;overflow-wrap:anywhere}
     .option-content textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
     #settings-message{min-height:20px;margin:0;color:#5e7387}
     @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.store-setting strong{grid-column:1/-1}}
@@ -102,6 +105,15 @@
           <div id="pending-reviews"></div>
         </div>
       </details>
+      <details id="promo-entrants" class="admin-option">
+        <summary>Coduri promoționale introduse</summary>
+        <div class="option-content">
+          <p class="note">Lista arată codurile active pentru fiecare număr de telefon și zilele rămase până la expirarea perioadei de 30 de zile.</p>
+          <button id="promo-entries-refresh" type="button">Reîncarcă lista</button>
+          <p id="promo-entries-message" role="status">Se încarcă lista…</p>
+          <div id="promo-entries-list"></div>
+        </div>
+      </details>
       <section id="site-settings" aria-label="Setările site-ului">
         <details class="admin-option">
           <summary>Tarife și localități</summary>
@@ -122,7 +134,7 @@
         <details class="admin-option">
           <summary>Coduri promoționale</summary>
           <div class="option-content">
-          <p class="note">Editează codurile aici, activează sau dezactivează fiecare cod și apoi apasă „Salvează promoțiile”. Codurile de livrare la a cincea comandă se pot folosi o singură dată pentru același număr; pentru o nouă recompensă, creează un cod diferit. Reducerea nu poate depăși costul livrării.</p>
+          <p class="note">Editează codurile aici, activează sau dezactivează fiecare cod și apoi apasă „Salvează promoțiile”. Codurile sunt valabile 30 de zile de la prima introducere pentru fiecare telefon. Recompensa la livrare poate fi configurată între a 2-a și a 10-a comandă. Reducerea nu poate depăși costul livrării.</p>
           <section class="promo-group">
             <h3>Reducere la fiecare comandă</h3>
             <div id="regular-promo-settings" class="promo-list"></div>
@@ -130,10 +142,10 @@
             <button id="add-regular-promo" type="button">Adaugă cod pentru fiecare comandă</button>
           </section>
           <section class="promo-group">
-            <h3>Bonus la a cincea livrare</h3>
+            <h3>Bonus la livrare</h3>
             <div id="fifth-promo-settings" class="promo-list"></div>
-            <p id="fifth-promo-empty" class="note">Nu există coduri pentru bonus la a cincea livrare.</p>
-            <button id="add-fifth-promo" type="button">Adaugă cod pentru a cincea livrare</button>
+            <p id="fifth-promo-empty" class="note">Nu există coduri cu bonus la livrare.</p>
+            <button id="add-fifth-promo" type="button">Adaugă cod cu bonus la livrare</button>
           </section>
           <button id="save-promos" type="button">Salvează promoțiile</button>
           <p id="promo-message" role="status"></p>
@@ -179,6 +191,8 @@
     const message=document.getElementById('message');
     const reviewMessage=document.getElementById('review-message');
     const pendingReviews=document.getElementById('pending-reviews');
+    const promoEntriesMessage=document.getElementById('promo-entries-message');
+    const promoEntriesList=document.getElementById('promo-entries-list');
     let password='';
     let isClosed=false;
     let settingsStores=[];
@@ -245,6 +259,44 @@
       }
     }
 
+    function renderPromoEntries(entries){
+      promoEntriesList.replaceChildren();
+      if(!entries.length){
+        promoEntriesMessage.textContent='Nu există coduri promoționale active introduse de clienți.';
+        return;
+      }
+      promoEntriesMessage.textContent=`Clienți cu cod activ: ${entries.length}`;
+      for(const entry of entries){
+        const card=document.createElement('article');
+        card.className='promo-entrant';
+        const heading=document.createElement('h3');
+        heading.textContent=`${entry.code} · ${entry.phone}`;
+        const type=document.createElement('p');
+        const rewardDescription=entry.reward
+          ?`Bonus de ${entry.reward} lei la livrarea ${entry.rewardOrder}`
+          :'';
+        const discountDescription=entry.discount
+          ?`Reducere instantă de ${entry.discount} lei`
+          :'';
+        type.textContent=[discountDescription,rewardDescription].filter(Boolean).join(' + ');
+        const expiry=document.createElement('p');
+        expiry.textContent=`Expiră în ${entry.daysRemaining} ${entry.daysRemaining===1?'zi':'zile'} · ${new Date(entry.expiresAt).toLocaleString('ro-MD')}`;
+        card.append(heading,type,expiry);
+        promoEntriesList.append(card);
+      }
+    }
+
+    async function refreshPromoEntries(){
+      promoEntriesMessage.textContent='Se încarcă lista…';
+      try{
+        const result=await request('admin/promo-entries');
+        if(!Array.isArray(result.entries))throw new Error('Lista codurilor promoționale nu este validă.');
+        renderPromoEntries(result.entries);
+      }catch(error){
+        promoEntriesMessage.textContent=error.message;
+      }
+    }
+
     async function moderateReview(id,action,button){
       if(action==='reject'&&!window.confirm('Respingi și ștergi definitiv această recenzie?'))return;
       const card=button.closest('.pending-review');
@@ -283,6 +335,7 @@
         render(await request('status'));
         login.hidden=true;
         await refreshPendingReviews();
+        await refreshPromoEntries();
         await loadSettings();
       }catch(error){
         password='';
@@ -309,6 +362,8 @@
         toggleButton.disabled=false;
       }
     });
+
+    document.getElementById('promo-entries-refresh').addEventListener('click',refreshPromoEntries);
 
     statisticsButton.addEventListener('click',async()=>{
       statisticsButton.disabled=true;
@@ -487,7 +542,20 @@
           return fieldset;
         }
         const discount=amountOptions('Reducere la fiecare comandă','discount',[0,5,10,20,30,40,50],promo.discount);
-        const reward=amountOptions('Reducere la fiecare a cincea comandă','reward',[0,10,20,30,40,50],promo.reward);
+        const reward=amountOptions('Bonus la livrare','reward',[0,10,20,30,40,50],promo.reward);
+        const rewardOrderLabel=document.createElement('label');
+        rewardOrderLabel.textContent='Prag pentru bonus';
+        const rewardOrder=document.createElement('select');
+        rewardOrder.dataset.promoRewardOrder='';
+        for(let order=2;order<=10;order++){
+          const option=document.createElement('option');
+          option.value=order;
+          option.textContent=`a ${order}-a livrare`;
+          option.selected=order===(promo.rewardOrder||5);
+          rewardOrder.append(option);
+        }
+        rewardOrderLabel.append(rewardOrder);
+        rewardOrder.addEventListener('change',updatePromoSummary);
         const enabledLabel=document.createElement('label');
         enabledLabel.className='promo-enabled';
         const enabled=document.createElement('input');
@@ -507,15 +575,17 @@
         function updatePromoSummary(){
           const discountAmount=Number(row.querySelector('[data-promo-amount="discount"]:checked')?.value||0);
           const rewardAmount=Number(row.querySelector('[data-promo-amount="reward"]:checked')?.value||0);
+          const rewardOrderNumber=Number(rewardOrder.value);
+          rewardOrderLabel.hidden=rewardAmount===0;
           const amountText=discountAmount
             ?`${discountAmount} lei la fiecare comandă`
             :rewardAmount
-              ?`${rewardAmount} lei la a 5-a livrare`
+              ?`${rewardAmount} lei la a ${rewardOrderNumber}-a livrare`
               :'Alege reducerea';
           summaryCode.textContent=code.value.trim().toUpperCase()||'Cod nou';
           summaryValue.textContent=`${amountText} · ${enabled.checked?'Activ':'Inactiv'}`;
         }
-        editor.append(codeLabel,discount,reward,enabledLabel,remove);
+        editor.append(codeLabel,discount,reward,rewardOrderLabel,enabledLabel,remove);
         row.append(summary,editor);
         updatePromoSummary();
         return row;
@@ -534,9 +604,10 @@
         const normalizedCode=row.querySelector('[data-promo-code]').value.trim().toUpperCase();
         const discount=Number(row.querySelector('[data-promo-amount="discount"]:checked').value);
         const reward=Number(row.querySelector('[data-promo-amount="reward"]:checked').value);
+        const rewardOrder=Number(row.querySelector('[data-promo-reward-order]').value);
         const enabled=row.querySelector('[data-promo-enabled]').checked;
         if(!normalizedCode&&allowBlank){
-          promos.push({code:'',discount,reward,enabled});
+          promos.push({code:'',discount,reward,rewardOrder,enabled});
           continue;
         }
         if(!/^[A-Z0-9_-]{3,32}$/u.test(normalizedCode)){
@@ -546,12 +617,7 @@
         codes.add(normalizedCode);
         if(!discount&&!reward)throw new Error('Alege o reducere sau un bonus pentru fiecare cod promoțional.');
         if(discount&&reward)throw new Error('Pentru fiecare cod, alege fie reducerea la fiecare comandă, fie bonusul la a cincea livrare.');
-        promos.push({
-          code:normalizedCode,
-          discount,
-          reward,
-          enabled,
-        });
+        promos.push({code:normalizedCode,discount,reward,rewardOrder,enabled});
       }
       return promos;
     }
@@ -643,7 +709,7 @@
         promoMessage.textContent='Poți configura cel mult 50 de coduri promoționale.';
         return;
       }
-      const promo={code:'',enabled:true,discount:reward?0:5,reward:reward?10:0};
+      const promo={code:'',enabled:true,discount:reward?0:5,reward:reward?10:0,rewardOrder:5};
       const row=renderPromoSettingsForAdd(promo);
       const target=reward?fifthPromoSettings:regularPromoSettings;
       target.append(row);
