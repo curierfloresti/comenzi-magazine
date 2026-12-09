@@ -40,12 +40,13 @@
     .promo-actions{display:flex;flex-shrink:0;gap:8px}
     .promo-actions button{width:auto;min-width:44px;margin:0;padding:10px 12px}
     .promo-actions .promo-delete{background:#8d2b1d}
+    #promo-create-actions{display:grid;gap:10px;margin:16px 0}
     #promo-form{display:grid;gap:12px;margin:16px 0;padding:14px;border:1px solid #d5e0e5;border-radius:12px;background:#f8fbfd}
     #promo-form label{margin:0}
     #promo-form input,#promo-form select{width:100%;padding:12px;border:1px solid #b8cbd6;border-radius:12px;background:#fff;font:inherit}
     #promo-form button{margin:0}
     #promo-cancel{background:#5e7387}
-    #promo-legacy-note{margin:0;color:#8d2b1d;font-size:14px}
+    #promo-mode-note{margin:0;color:#5e7387;font-size:14px}
     .promo-entrant{margin:10px 0;padding:12px;border:1px solid #d5e0e5;border-radius:12px;background:#fff}
     .promo-entrant h3{margin:0 0 8px;font-size:16px}
     .promo-entrant p{margin:5px 0;overflow-wrap:anywhere}
@@ -129,8 +130,12 @@
         <details class="admin-option">
           <summary>Coduri promoționale</summary>
           <div class="option-content">
-          <p class="note">Scrie codul, alege reducerea fixă în lei la livrare și apasă „Salvează codul”. Codurile active sunt valabile 30 de zile de la prima introducere pentru fiecare telefon. Reducerea nu poate depăși costul livrării.</p>
-          <form id="promo-form">
+          <p class="note">Alege un tip de promoție. Codurile sunt valabile 30 de zile de la prima introducere pentru fiecare telefon. Reducerea se aplică la livrare și nu poate depăși costul acesteia.</p>
+          <div id="promo-create-actions">
+            <button id="add-regular-promo" type="button">Adaugă reducere la fiecare livrare</button>
+            <button id="add-selected-order-promo" type="button">Adaugă reducere la o livrare aleasă</button>
+          </div>
+          <form id="promo-form" hidden>
             <label for="promo-code">Numele codului</label>
             <input id="promo-code" type="text" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" placeholder="Exemplu: FLORESTI" autocapitalize="characters" required>
             <label for="promo-discount">Suma reducerii la livrare</label>
@@ -142,7 +147,21 @@
               <option value="40">40 lei</option>
               <option value="50">50 lei</option>
             </select>
-            <p id="promo-legacy-note" hidden></p>
+            <div id="promo-order-field" hidden>
+              <label for="promo-order">La a câta livrare se aplică reducerea?</label>
+              <select id="promo-order">
+                <option value="2">A 2-a livrare</option>
+                <option value="3">A 3-a livrare</option>
+                <option value="4">A 4-a livrare</option>
+                <option value="5">A 5-a livrare</option>
+                <option value="6">A 6-a livrare</option>
+                <option value="7">A 7-a livrare</option>
+                <option value="8">A 8-a livrare</option>
+                <option value="9">A 9-a livrare</option>
+                <option value="10">A 10-a livrare</option>
+              </select>
+            </div>
+            <p id="promo-mode-note" hidden>Reducerea se aplică o singură dată, la livrarea aleasă.</p>
             <button id="save-promo" type="submit">Salvează codul</button>
             <button id="promo-cancel" type="button" hidden>Anulează modificarea</button>
           </form>
@@ -185,10 +204,12 @@
     const promoForm=document.getElementById('promo-form');
     const promoCodeInput=document.getElementById('promo-code');
     const promoDiscountInput=document.getElementById('promo-discount');
+    const promoOrderField=document.getElementById('promo-order-field');
+    const promoOrderInput=document.getElementById('promo-order');
     const promoList=document.getElementById('promo-list');
     const promoEmpty=document.getElementById('promo-empty');
     const promoMessage=document.getElementById('promo-message');
-    const promoLegacyNote=document.getElementById('promo-legacy-note');
+    const promoModeNote=document.getElementById('promo-mode-note');
     const promoSaveButton=document.getElementById('save-promo');
     const promoCancelButton=document.getElementById('promo-cancel');
     const announcementInput=document.getElementById('announcement');
@@ -203,6 +224,7 @@
     let settingsStores=[];
     let promoItems=[];
     let editingPromoIndex=null;
+    let promoMode='regular';
 
     async function request(path,options={}){
       const response=await fetch(new URL(path,API),{
@@ -280,10 +302,10 @@
         heading.textContent=`${entry.code} · ${entry.phone}`;
         const type=document.createElement('p');
         const rewardDescription=entry.reward
-          ?`Bonus de ${entry.reward} lei la livrarea ${entry.rewardOrder}`
+          ?`Reducere de ${entry.reward} lei la livrarea a ${entry.rewardOrder}-a`
           :'';
         const discountDescription=entry.discount
-          ?`Reducere instantă de ${entry.discount} lei`
+          ?`Reducere de ${entry.discount} lei la fiecare livrare`
           :'';
         type.textContent=[discountDescription,rewardDescription].filter(Boolean).join(' + ');
         const expiry=document.createElement('p');
@@ -509,9 +531,10 @@
         heading.textContent=promo.code;
         const amount=document.createElement('p');
         amount.className='promo-setting-value';
-        amount.textContent=promo.reward>0&&!promo.discount
-          ?`Bonus vechi: ${promo.reward} lei la a ${promo.rewardOrder||5}-a livrare`
-          :`Reducere ${promo.discount} lei la livrare`;
+        const descriptions=[];
+        if(promo.discount>0)descriptions.push(`${promo.discount} lei la fiecare livrare`);
+        if(promo.reward>0)descriptions.push(`${promo.reward} lei la livrarea a ${promo.rewardOrder||5}-a`);
+        amount.textContent=`Reducere ${descriptions.join(' + ')}`;
         info.append(heading,amount);
         const actions=document.createElement('div');
         actions.className='promo-actions';
@@ -536,27 +559,41 @@
 
     function resetPromoForm(){
       editingPromoIndex=null;
+      promoMode='regular';
       promoForm.reset();
+      promoForm.hidden=true;
       promoCodeInput.value='';
       promoDiscountInput.value='5';
       promoSaveButton.textContent='Salvează codul';
       promoCancelButton.hidden=true;
-      promoLegacyNote.hidden=true;
-      promoLegacyNote.textContent='';
+      promoOrderField.hidden=true;
+      promoModeNote.hidden=true;
     }
 
     function editPromo(index){
       const promo=promoItems[index];
       if(!promo)return;
       editingPromoIndex=index;
+      promoMode=promo.reward>0?'selected-order':'regular';
+      promoForm.hidden=false;
       promoCodeInput.value=promo.code;
-      promoDiscountInput.value=String(promo.discount || promo.reward || 5);
+      promoDiscountInput.value=String(promoMode==='selected-order'?promo.reward:promo.discount);
+      promoOrderInput.value=String(promo.rewardOrder||5);
       promoSaveButton.textContent='Salvează modificările';
       promoCancelButton.hidden=false;
-      promoLegacyNote.hidden=!(promo.reward>0);
-      promoLegacyNote.textContent=promo.reward>0
-        ?'La salvare, acest cod vechi va deveni o reducere fixă aplicată la livrare.'
-        :'';
+      promoOrderField.hidden=promoMode!=='selected-order';
+      promoModeNote.hidden=promoMode!=='selected-order';
+      promoForm.scrollIntoView({behavior:'smooth',block:'center'});
+      promoCodeInput.focus();
+    }
+
+    function openPromoForm(mode){
+      resetPromoForm();
+      promoMode=mode;
+      promoForm.hidden=false;
+      promoOrderField.hidden=mode!=='selected-order';
+      promoModeNote.hidden=mode!=='selected-order';
+      promoMessage.textContent='';
       promoForm.scrollIntoView({behavior:'smooth',block:'center'});
       promoCodeInput.focus();
     }
@@ -667,6 +704,9 @@
       }
     });
 
+    document.getElementById('add-regular-promo').addEventListener('click',()=>openPromoForm('regular'));
+    document.getElementById('add-selected-order-promo').addEventListener('click',()=>openPromoForm('selected-order'));
+
     promoForm.addEventListener('submit',async event=>{
       event.preventDefault();
       promoSaveButton.disabled=true;
@@ -680,13 +720,23 @@
         if(![5,10,20,30,40,50].includes(discount)){
           throw new Error('Alege suma reducerii.');
         }
+        const rewardOrder=promoMode==='selected-order'?Number(promoOrderInput.value):5;
+        if(promoMode==='selected-order'&&(!Number.isInteger(rewardOrder)||rewardOrder<2||rewardOrder>10)){
+          throw new Error('Alege livrarea de la a 2-a până la a 10-a.');
+        }
         if(promoItems.some((promo,index)=>promo.code===code&&index!==editingPromoIndex)){
           throw new Error('Acest cod există deja.');
         }
         if(editingPromoIndex===null&&promoItems.length>=50){
           throw new Error('Poți configura cel mult 50 de coduri promoționale.');
         }
-        const nextPromo={code,enabled:true,discount,reward:0,rewardOrder:5};
+        const nextPromo={
+          code,
+          enabled:true,
+          discount:promoMode==='regular'?discount:0,
+          reward:promoMode==='selected-order'?discount:0,
+          rewardOrder,
+        };
         const nextPromos=editingPromoIndex===null
           ?[...promoItems,nextPromo]
           :promoItems.map((promo,index)=>index===editingPromoIndex?nextPromo:promo);
