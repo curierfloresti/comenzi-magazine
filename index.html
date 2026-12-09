@@ -434,7 +434,7 @@
       'Introdu un cod promoțional valid.':'Введите действительный промокод.',
       'Codul promoțional nu este valid.':'Промокод недействителен.',
       'Codul promoțional nu există sau nu mai este activ.':'Промокод не существует или больше не действует.',
-      'Acest cod nu este corect sau nu este valabil.':'Этот код неверный или недействительный.',
+      'Acest cod promo nu este corect sau nu este valabil.':'Этот промокод неверный или недействительный.',
       'Introdu un număr de telefon valid pentru codul promoțional.':'Введите действительный номер телефона для промокода.',
       'Serviciul de promoții nu este disponibil.':'Сервис промокодов недоступен.',
       'Serviciul de promoții nu este configurat.':'Сервис промокодов не настроен.',
@@ -1727,7 +1727,7 @@
         const errorMessage=error instanceof TypeError
           ?translateText('Nu s-a putut contacta serverul pentru verificarea codului. Încearcă din nou.')
           :translateText(invalidPromoCodeMessages.includes(error.message)
-            ?'Acest cod nu este corect sau nu este valabil.'
+            ?'Acest cod promo nu este corect sau nu este valabil.'
             :error.message||'Nu s-a putut verifica codul promoțional.');
         setPromoMessage(errorMessage,'error');
         updateDeliveryPrice();
