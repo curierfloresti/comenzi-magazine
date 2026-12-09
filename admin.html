@@ -76,8 +76,11 @@
       <section id="statistics" aria-labelledby="statistics-heading">
         <h2 id="statistics-heading">Statistica site-ului</h2>
         <button id="statistics-button" type="button">Vezi accesările</button>
+        <button id="reset-visits" type="button">Resetează vizitele la zero</button>
+        <p id="statistics-reset-message" role="status"></p>
         <div id="statistics-result" role="status" hidden></div>
-        <p class="note">Vizitele și comenzile sunt numărate anonim, după ora Moldovei. Valorile de plată includ livrarea și exclud comenzile cu prețuri lipsă. Evenimentele se păstrează 400 de zile, fără nume sau adrese IP.</p>
+        <p class="note">Vizitele și comenzile sunt numărate anonim, după ora Moldovei. Valorile de plată includ livrarea și exclud comenzile cu prețuri lipsă. Evenimentele se păstrează 400 de zile, fără nume sau adrese IP. Resetarea afectează doar numărul vizitelor; comenzile, vânzările și recenziile rămân neschimbate.</p>
+        <p class="note">După autentificarea în administrație, vizitele de pe acest browser nu se mai numără. Alte browsere și dispozitive se numără normal.</p>
       </section>
       <section id="site-settings" aria-labelledby="settings-heading">
         <h2 id="settings-heading">Setările site-ului</h2>
@@ -117,12 +120,15 @@
   </main>
   <script>
     const API='https://comenzitelegram.andriangajona.workers.dev/';
+    const ADMIN_DEVICE_MARKER_KEY='comenzi-magazine-admin-device';
     const login=document.getElementById('login');
     const controls=document.getElementById('controls');
     const passwordInput=document.getElementById('password');
     const stateLabel=document.getElementById('state');
     const toggleButton=document.getElementById('toggle');
     const statisticsButton=document.getElementById('statistics-button');
+    const resetVisitsButton=document.getElementById('reset-visits');
+    const statisticsResetMessage=document.getElementById('statistics-reset-message');
     const statisticsResult=document.getElementById('statistics-result');
     const deliveryFees=document.getElementById('delivery-fees');
     const localitiesMessage=document.getElementById('localities-message');
@@ -229,6 +235,12 @@
       login.querySelector('button').disabled=true;
       try{
         await request('admin/auth',{method:'POST'});
+        try{
+          localStorage.setItem(ADMIN_DEVICE_MARKER_KEY,'true');
+        }catch(error){
+          console.error('Nu s-a putut salva excluderea statistică pentru acest dispozitiv:',error);
+          message.textContent='Autentificare reușită, dar acest browser nu a putut salva excluderea vizitelor din statistici.';
+        }
         render(await request('status'));
         login.hidden=true;
         await refreshPendingReviews();
@@ -301,6 +313,21 @@
         statisticsResult.replaceChildren(document.createTextNode(error.message));
       }finally{
         statisticsButton.disabled=false;
+      }
+    });
+
+    resetVisitsButton.addEventListener('click',async()=>{
+      if(!window.confirm('Resetezi numărul vizitelor la zero? Comenzile, vânzările și recenziile nu vor fi modificate.'))return;
+      resetVisitsButton.disabled=true;
+      statisticsResetMessage.textContent='Se resetează numărul vizitelor…';
+      try{
+        await request('admin/statistics/reset-visits',{method:'POST'});
+        statisticsResetMessage.textContent='Numărul vizitelor a fost resetat la zero.';
+        statisticsButton.click();
+      }catch(error){
+        statisticsResetMessage.textContent=error.message;
+      }finally{
+        resetVisitsButton.disabled=false;
       }
     });
 

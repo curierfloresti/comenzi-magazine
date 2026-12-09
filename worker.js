@@ -4,6 +4,7 @@ const ADMIN_SETTINGS_KEY = 'admin-settings';
 const REVIEWS_PREFIX = 'review:';
 const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
+const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
 const PROMO_USES_PREFIX = 'promo-use:';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
@@ -283,6 +284,7 @@ function getSiteVisitPeriods(now) {
 
 async function getSiteStatistics(env) {
   const periods = getSiteVisitPeriods(new Date());
+  const visitEpoch = await env.ORDERS_STATUS.get(SITE_VISITS_RESET_KEY);
   const statistics = {
     day: 0, week: 0, month: 0, year: 0,
     ordersDay: 0, ordersWeek: 0, ordersMonth: 0, ordersYear: 0,
@@ -292,7 +294,8 @@ async function getSiteStatistics(env) {
   const years = [periods.year];
   if (periods.weekStart.slice(0, 4) !== periods.year) years.push(periods.weekStart.slice(0, 4));
   for (const year of years) {
-    await listPrefixedKeys(env, `${SITE_VISITS_PREFIX}${year}-`, ({ name }) => {
+    await listPrefixedKeys(env, `${SITE_VISITS_PREFIX}${year}-`, ({ name, metadata }) => {
+      if (visitEpoch !== null && metadata?.epoch !== visitEpoch) return;
       const localDate = name.slice(SITE_VISITS_PREFIX.length, SITE_VISITS_PREFIX.length + 10);
       if (!/^\d{4}-\d{2}-\d{2}$/u.test(localDate)) return;
       if (localDate === periods.today) statistics.day += 1;
@@ -417,8 +420,10 @@ export default {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea statisticilor nu este configurată.' }, 503, origin);
       try {
         const visitDate = getChisinauDate(new Date());
+        const visitEpoch = await env.ORDERS_STATUS.get(SITE_VISITS_RESET_KEY) || 'initial';
         await env.ORDERS_STATUS.put(`${SITE_VISITS_PREFIX}${visitDate}:${crypto.randomUUID()}`, '1', {
           expirationTtl: 400 * 24 * 60 * 60,
+          metadata: { epoch: visitEpoch },
         });
         return json({ ok: true }, 200, origin);
       } catch {
@@ -528,6 +533,19 @@ export default {
         return json(await getSiteStatistics(env), 200, origin);
       } catch {
         return json({ ok: false, error: 'Nu am putut încărca statisticile.' }, 503, origin);
+      }
+    }
+    if (pathname === '/admin/statistics/reset-visits' && request.method === 'POST') {
+      if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea statisticilor nu este configurată.' }, 503, origin);
+      if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
+      try {
+        await env.ORDERS_STATUS.put(SITE_VISITS_RESET_KEY, crypto.randomUUID());
+        return json({ ok: true }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut reseta numărul de vizite.' }, 503, origin);
       }
     }
     if (pathname === '/admin/settings' && (request.method === 'GET' || request.method === 'POST')) {

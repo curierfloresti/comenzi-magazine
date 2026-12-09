@@ -2076,9 +2076,18 @@
         console.error('Nu s-au putut încărca setările site-ului:',error);
       }
     }
-    fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
-      .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
-      .catch(error=>console.error('Nu s-a putut înregistra accesarea site-ului:',error));
+    try{
+      if(localStorage.getItem('comenzi-magazine-admin-device')!=='true'){
+        fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
+          .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
+          .catch(error=>console.error('Nu s-a putut înregistra accesarea site-ului:',error));
+      }
+    }catch(error){
+      console.warn('Nu s-a putut verifica excluderea vizitelor de administrator:',error);
+      fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
+        .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
+        .catch(fetchError=>console.error('Nu s-a putut înregistra accesarea site-ului:',fetchError));
+    }
     refreshPublicSettings();
     setInterval(refreshPublicSettings,60000);
     refreshOrdersStatus();

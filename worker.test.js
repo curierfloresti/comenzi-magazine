@@ -118,6 +118,44 @@ test('records each site access and protects daily, weekly, monthly, and yearly s
   });
 });
 
+test('admin can reset visits without changing order statistics', async () => {
+  const env = createEnv();
+  const dateParts = new Intl.DateTimeFormat('en', {
+    timeZone: 'Europe/Chisinau',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const currentDate = `${dateParts.find(part => part.type === 'year').value}-${dateParts.find(part => part.type === 'month').value}-${dateParts.find(part => part.type === 'day').value}`;
+  await env.ORDERS_STATUS.put(`site-visit:${currentDate}:old-one`, '1');
+  await env.ORDERS_STATUS.put(`site-visit:${currentDate}:old-two`, '1');
+  await env.ORDERS_STATUS.put(`site-order:${currentDate}:one-order`, '1', {
+    metadata: { totalCents: 5000 },
+  });
+
+  const unauthorized = await worker.fetch(makeRequest('/admin/statistics/reset-visits', { method: 'POST' }), env);
+  assert.equal(unauthorized.status, 401);
+
+  const reset = await worker.fetch(makeRequest('/admin/statistics/reset-visits', {
+    method: 'POST',
+    password: PASSWORD,
+  }), env);
+  assert.equal(reset.status, 200);
+  const afterReset = await readJson(await worker.fetch(makeRequest('/admin/statistics', { password: PASSWORD }), env));
+  assert.equal(afterReset.day, 0);
+  assert.equal(afterReset.week, 0);
+  assert.equal(afterReset.month, 0);
+  assert.equal(afterReset.year, 0);
+  assert.equal(afterReset.ordersDay, 1);
+  assert.equal(afterReset.salesDayCents, 5000);
+
+  const newVisit = await worker.fetch(makeRequest('/visit', { method: 'POST' }), env);
+  assert.equal(newVisit.status, 200);
+  const afterNewVisit = await readJson(await worker.fetch(makeRequest('/admin/statistics', { password: PASSWORD }), env));
+  assert.equal(afterNewVisit.day, 1);
+  assert.equal(afterNewVisit.ordersDay, 1);
+});
+
 test('admin can save valid site settings, but public users cannot edit them', async t => {
   const env = createEnv();
   const publicConfig = await worker.fetch(makeRequest('/config'), env);
