@@ -257,7 +257,7 @@
     .locality-control select { opacity:0; pointer-events:none; }
     .locality-trigger { position:absolute; inset:0; width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; border:1px solid rgba(188,205,195,.8); border-radius:13px; background:rgba(255,255,255,.72); color:var(--ink); padding:13px 14px; text-align:left; font:400 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }
     .locality-trigger:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
-    .locality-error { color:#8d2b1d; font-size:13px; }
+    .locality-error,.field-validation-error { color:#8d2b1d; font-size:13px; }.field-validation-error:empty { display:none; }
     dialog.locality-dialog,body.winter-season dialog.locality-dialog { width:min(300px,max(225px,58vw),calc(100vw - 32px)); max-height:56vh; max-height:56dvh; border-radius:30px; background:rgba(246,251,253,.78); color:#101010; box-shadow:0 12px 35px rgba(0,0,0,.16); backdrop-filter:blur(20px) saturate(170%); -webkit-backdrop-filter:blur(20px) saturate(170%); }
     dialog.locality-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
     #product-dialog,#ios-dialog,body.winter-season #product-dialog,body.winter-season #ios-dialog { background:rgba(244,250,253,.58); backdrop-filter:blur(12px) saturate(150%); -webkit-backdrop-filter:blur(12px) saturate(150%); box-shadow:0 24px 70px rgba(24,50,36,.22); }
@@ -302,7 +302,7 @@
       <div class="eyebrow">Simplu și rapid</div><h1>Livrez în Vărvăreuca, Mărculești, Lunga, Alexeevca, Bobulești, Gura Căinarului, Gura Camencii și altele</h1>
       <p>Livrez mâncare și produse de la magazine locale în Florești, Republica Moldova, și în localitățile apropiate. Alege magazinele și produsele, apoi localitatea și datele pentru livrare.</p>
     </section>
-    <form id="order-form">
+    <form id="order-form" novalidate>
       <section class="panel glass" aria-labelledby="store-heading">
         <div id="notice" class="notice" role="status" aria-live="assertive"></div>
         <h2 class="step-title" id="store-heading"><span class="step">1</span> Alege magazinele și produsele</h2>
@@ -505,6 +505,11 @@
       'Nu am găsit produse.':'Товары не найдены.',
       'Produsele din această categorie nu sunt disponibile încă.':'Товары этой категории пока недоступны.',
       'Alege produse din cel puțin un magazin înainte de a trimite comanda.':'Выберите товары хотя бы в одном магазине, прежде чем отправить заказ.',
+      'Selectează localitatea pentru livrare.':'Выберите населённый пункт для доставки.',
+      'Introdu numărul de telefon.':'Введите номер телефона.',
+      'Introdu numele și prenumele.':'Введите имя и фамилию.',
+      'Introdu strada și numărul.':'Введите улицу и номер дома.',
+      'Completează acest câmp obligatoriu.':'Заполните это обязательное поле.',
       'Se trimite comanda…':'Заказ отправляется…',
       'Comanda a fost trimisă cu succes. Te vom contacta pentru confirmare.':'Заказ успешно отправлен. Мы свяжемся с вами для подтверждения.',
       'Nu s-a putut trimite comanda.':'Не удалось отправить заказ.',
@@ -1878,6 +1883,40 @@
     dialog.addEventListener('animationend',event=>{if(event.target===dialog&&event.animationName==='store-dialog-out'&&!event.pseudoElement&&dialog.open)dialog.close();});
     dialog.addEventListener('close',()=>{clearTimeout(storeDialogCloseTimeout);dialog.classList.remove('store-dialog-opening','store-dialog-closing');document.body.classList.remove('dialog-open');});
     document.getElementById('save-products').addEventListener('click',()=>{if(dialog.classList.contains('store-dialog-closing'))return;if(!isStoreOpen(activeStore)){refreshStoreAvailability();return;}storeDrafts.delete(activeStore);if(activeStore==='Amore Sushi'||activeStore==='Davidan'||activeStore==='Bravo'||activeStore==='Panda'||activeStore==='Casa perfectă și curată'){const quantities=new Map(amoreDraft);catalogQuantities.set(activeStore,quantities);const selected=activeCatalogProducts().filter(product=>quantities.has(product.id));if(!selected.length){orderByStore.delete(activeStore);}else{const lines=selected.map(product=>`${product.name} × ${quantities.get(product.id)} — ${formatPrice(productTotal(product,quantities.get(product.id)))}`);const total=selected.reduce((sum,product)=>sum+productTotal(product,quantities.get(product.id)),0);orderByStore.set(activeStore,`${lines.join('\n')}\nTotal produse: ${formatPrice(total)}`);}}else{const items=itemsInput.value.trim();if(!items)orderByStore.delete(activeStore);else orderByStore.set(activeStore,items);}renderSummary();closeDialog();});
+    function requiredFieldMessage(field){
+      const messages={locality:'Selectează localitatea pentru livrare.',phone:'Introdu numărul de telefon.',name:'Introdu numele și prenumele.',street:'Introdu strada și numărul.'};
+      return translateText(messages[field.name]||'Completează acest câmp obligatoriu.');
+    }
+    function requiredFieldTarget(field){return field.name==='locality'&&localityPickerTrigger?localityPickerTrigger:field;}
+    function requiredFieldError(field){
+      const label=field.closest('.field');
+      let error=label.querySelector('.field-validation-error,.locality-error');
+      if(!error){error=document.createElement('span');error.id=`required-error-${field.name}`;error.setAttribute('role','alert');label.append(error);}
+      error.classList.add('field-validation-error');
+      const target=requiredFieldTarget(field),describedBy=(target.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);
+      if(!describedBy.includes(error.id))target.setAttribute('aria-describedby',[...describedBy,error.id].join(' '));
+      error.textContent=requiredFieldMessage(field);
+      target.setAttribute('aria-invalid','true');
+      return target;
+    }
+    function clearRequiredFieldError(field){
+      const error=field.closest('.field').querySelector('.field-validation-error');
+      if(!error)return;
+      error.textContent='';
+      requiredFieldTarget(field).removeAttribute('aria-invalid');
+    }
+    function findFirstInvalidRequiredField(){
+      for(const field of form.querySelectorAll('[required]')){
+        const missing=typeof field.value==='string'&&!field.value.trim();
+        if(missing||!field.validity.valid)return field;
+      }
+      return null;
+    }
+    form.querySelectorAll('[required]').forEach(field=>{
+      const clearWhenValid=()=>{if(field.validity.valid&&field.value.trim())clearRequiredFieldError(field);};
+      field.addEventListener(field.tagName==='SELECT'?'change':'input',clearWhenValid);
+      field.addEventListener('change',clearWhenValid);
+    });
     let successNoticeTimeout;
     form.addEventListener('submit',async event=>{
       event.preventDefault();
@@ -1885,7 +1924,13 @@
       successNoticeTimeout=undefined;
       if(!ordersOpen){notice.className='notice error';setNoticeText(ordersClosedMessage);notice.style.display='block';scrollToNotice();submitButton.disabled=true;return;}
       if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege produse din cel puțin un magazin înainte de a trimite comanda.');notice.style.display='block';scrollToNotice();return;}
-      if(!form.reportValidity())return;
+      const invalidField=findFirstInvalidRequiredField();
+      if(invalidField){
+        const target=requiredFieldError(invalidField),stickyHeader=document.querySelector('.top'),headerHeight=stickyHeader?.getBoundingClientRect().height||0;
+        target.focus({preventScroll:true});
+        window.scrollTo({top:Math.max(0,invalidField.closest('.field').getBoundingClientRect().top+window.scrollY-headerHeight-12),behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+        return;
+      }
       const option=localitySelect.selectedOptions[0],baseFee=Number(option.dataset.fee);
       if(!Number.isFinite(baseFee))return;
       const promoCode=promoCodeInput.value.trim().toUpperCase();
