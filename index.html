@@ -185,7 +185,7 @@
     #delivery-price,#payment-total { margin-top:14px; white-space:pre-line; }
     #delivery-price + #payment-total { margin-top:0; }
     .submit { border:1px solid rgba(255,255,255,.3); border-radius:15px; background:linear-gradient(180deg,rgba(43,145,96,.96),rgba(30,112,77,.96)); color:#fff; padding:16px 22px; font:800 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }.submit:disabled { opacity:.62; cursor:wait; }.privacy { margin:-7px 10px 0; color:var(--muted); text-align:center; font-size:12px; line-height:1.5; }
-    .notice { display:none; border-radius:14px; padding:13px 15px; font-size:14px; }.notice.success { border:2px solid #247b56; background:#d9f3e2; color:#124d2e; padding:18px; font-size:19px; font-weight:800; line-height:1.45; text-align:center; }.notice.error { background:rgba(255,235,230,.88); color:#8d2b1d; }
+    .notice { display:none; margin:0 0 14px; border-radius:14px; padding:13px 15px; font-size:14px; }.notice.success { border:2px solid #247b56; background:#d9f3e2; color:#124d2e; padding:18px; font-size:19px; font-weight:800; line-height:1.45; text-align:center; }.notice.error { background:rgba(255,235,230,.88); color:#8d2b1d; }
     dialog { width:min(620px,calc(100% - 28px)); max-height:min(88vh,760px); max-height:min(88dvh,760px); padding:0; border:0; border-radius:26px; color:var(--ink); background:rgba(247,250,247,.92); box-shadow:0 30px 100px rgba(24,50,36,.32); overflow:hidden; }dialog[data-catalog="true"] { height:min(88vh,760px); height:min(88dvh,760px); }dialog[open] { display:flex; flex-direction:column; }dialog::backdrop { background:rgba(27,48,38,.38); backdrop-filter:blur(11px); }.store-dialog-banner { min-height:92px; display:flex; flex:none; align-items:center; gap:12px; padding:10px 16px; color:var(--ink); background:linear-gradient(135deg,#b9e6f5 0%,#fff 100%); }.store-dialog-banner img { width:72px; height:72px; object-fit:contain; border-radius:16px; }.store-dialog-copy small { display:block; text-transform:uppercase; letter-spacing:.12em; opacity:.82; }.store-dialog-copy h2 { margin:5px 0 0; font-size:28px; }
     .dialog-content { flex:1; min-height:0; padding:16px 22px; overflow-y:auto; }.dialog-actions { display:flex; flex:none; flex-wrap:wrap; justify-content:flex-end; gap:9px; margin:0; padding:0 22px 18px; }.secondary,.save-products { border:1px solid rgba(255,255,255,.76); border-radius:14px; padding:12px 16px; background:rgba(255,255,255,.4); backdrop-filter:blur(18px) saturate(170%); -webkit-backdrop-filter:blur(18px) saturate(170%); box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 8px 22px rgba(28,55,43,.12); color:var(--ink); font-weight:750; cursor:pointer; transition:background .18s ease,transform .18s ease,box-shadow .18s ease; }.secondary { border-color:#b0c0b6; background:#fff; }
     .back-to-stores { width:46px; height:46px; display:grid; place-items:center; margin-right:auto; padding:0; border:1px solid rgba(255,255,255,.76); border-radius:50%; background:rgba(255,255,255,.4); backdrop-filter:blur(18px) saturate(170%); -webkit-backdrop-filter:blur(18px) saturate(170%); box-shadow:inset 0 1px 0 rgba(255,255,255,.78),0 8px 22px rgba(28,55,43,.12); color:var(--ink); font:inherit; font-size:26px; cursor:pointer; transition:background .18s ease,transform .18s ease,box-shadow .18s ease; }
@@ -293,6 +293,7 @@
   <div class="winter-snow" aria-hidden="true"><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span><span>❄</span></div>
   <header class="top"><span>Curier cu livrare din Florești la tine acasă</span><div class="app-downloads"><a class="app-download" href="./download/Curier-Floresti.apk" download><img src="./assets/android-download-badge.jpeg" alt="">Descarcă pentru Android</a><div class="ios-language-group"><button class="ios-download" id="ios-download" type="button" aria-haspopup="dialog">iOS<img src="./assets/ios-icon.jpeg" alt=""></button><div class="language-switch" role="group" aria-label="Limba"><button type="button" data-language="ro" aria-pressed="true" aria-label="Română">🇷🇴 RO</button><button type="button" data-language="ru" aria-pressed="false" aria-label="Русский">🇷🇺 RU</button></div></div></div></header>
   <aside id="admin-announcement" class="admin-announcement" role="status" hidden></aside>
+  <div id="notice" class="notice" role="status" aria-live="assertive"></div>
   <dialog class="locality-dialog ios-dialog" id="ios-dialog" aria-labelledby="ios-dialog-title"><h2 id="ios-dialog-title">Instalare pe iOS</h2><ol><li>Apasă pe butonul de partajare:<img class="ios-share" src="./assets/ios-share.jpeg" alt="Butonul de partajare"></li><li>Apoi apasă „Afișați mai multe”:<img class="ios-more" src="./assets/ios-more.jpeg" alt="Afișați mai multe"></li><li>Alege „Adăugați la ecranul principal”:<img src="./assets/ios-add-home.jpeg" alt="Adăugați la ecranul principal"></li></ol><form method="dialog"><button type="submit">Închide</button></form></dialog>
   <main>
     <section class="intro">
@@ -337,7 +338,7 @@
       </section>
       <div class="delivery-price" id="delivery-price" aria-live="polite">Alege localitatea pentru a vedea costul livrării.</div>
       <div class="delivery-price" id="payment-total" aria-live="polite" hidden></div>
-      <div id="notice" class="notice" role="status"></div><button class="submit" id="submit-button" type="submit">Trimite comanda&nbsp; →</button>
+      <button class="submit" id="submit-button" type="submit">Trimite comanda&nbsp; →</button>
       <p class="privacy">Datele introduse vor fi folosite pentru procesarea și confirmarea comenzii.<span id="phone-contact"><br>Pentru informații și neclarități, apelați la tel. <a href="tel:060304052">060304052</a>.</span></p>
     </form>
     <section class="panel glass" id="reviews" aria-labelledby="reviews-heading">
@@ -501,7 +502,7 @@
       'Prețul pentru fiecare porție se confirmă.':'Стоимость каждой порции уточняется.',
       'Nu am găsit produse.':'Товары не найдены.',
       'Produsele din această categorie nu sunt disponibile încă.':'Товары этой категории пока недоступны.',
-      'Alege cel puțin un magazin și salvează produsele dorite.':'Выберите хотя бы один магазин и сохраните выбранные товары.',
+      'Alege produse din cel puțin un magazin înainte de a trimite comanda.':'Выберите товары хотя бы в одном магазине, прежде чем отправить заказ.',
       'Se trimite comanda…':'Заказ отправляется…',
       'Comanda a fost trimisă cu succes. Te vom contacta pentru confirmare.':'Заказ успешно отправлен. Мы свяжемся с вами для подтверждения.',
       'Nu s-a putut trimite comanda.':'Не удалось отправить заказ.',
@@ -1869,7 +1870,7 @@
       clearTimeout(successNoticeTimeout);
       successNoticeTimeout=undefined;
       if(!ordersOpen){notice.className='notice error';setNoticeText(ordersClosedMessage);notice.style.display='block';submitButton.disabled=true;return;}
-      if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege cel puțin un magazin și salvează produsele dorite.');notice.style.display='block';document.getElementById('stores').scrollIntoView({behavior:'smooth',block:'center'});return;}
+      if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege produse din cel puțin un magazin înainte de a trimite comanda.');notice.style.display='block';window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}
       if(!form.reportValidity())return;
       const option=localitySelect.selectedOptions[0],baseFee=Number(option.dataset.fee);
       if(!Number.isFinite(baseFee))return;
