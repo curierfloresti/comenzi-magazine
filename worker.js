@@ -97,15 +97,9 @@ async function getAdminSettings(env) {
   return validateAdminSettings(Object.hasOwn(saved, 'promos') ? saved : { ...saved, promos: [] });
 }
 
-function normalizeMoldovaPhone(phone) {
-  const normalized = typeof phone === 'string' ? phone.replace(/[\s()-]/gu, '') : '';
-  if (/^06\d{7}$/u.test(normalized)) return `+373${normalized.slice(1)}`;
-  if (/^\+3736\d{7}$/u.test(normalized)) return normalized;
-  throw new Error('Numărul de telefon trebuie să fie în formatul 06 urmat de 7 cifre sau +3736 urmat de 7 cifre.');
-}
-
 async function getPromoCustomerHash(phone, env) {
-  const digits = normalizeMoldovaPhone(phone).replace(/\D/gu, '');
+  const digits = phone.replace(/\D/gu, '');
+  if (digits.length < 7 || digits.length > 15) throw new Error('Introdu un număr de telefon valid pentru codul promoțional.');
   const keyMaterial = env.PROMO_TRACKING_SECRET || env.TELEGRAM_BOT_TOKEN || env.ORDERS_ADMIN_PASSWORD;
   if (typeof keyMaterial !== 'string' || !keyMaterial) throw new Error('Serviciul de promoții nu este configurat.');
   const key = await crypto.subtle.importKey(
@@ -672,11 +666,6 @@ export default {
       if (typeof order[field] !== 'string' || (field !== 'details' && field !== 'promoCode' && !order[field].trim()) || order[field].length > max) {
         return json({ ok: false, error: 'Verifică datele formularului și încearcă din nou.' }, 400, origin);
       }
-    }
-    try {
-      order.phone = normalizeMoldovaPhone(order.phone);
-    } catch (error) {
-      return json({ ok: false, error: error.message }, 400, origin);
     }
     if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
       return json({ ok: false, error: 'Serverul Telegram nu este configurat.' }, 503, origin);
