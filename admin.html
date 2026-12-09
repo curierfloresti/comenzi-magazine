@@ -27,10 +27,10 @@
     .settings-row{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;align-items:center;gap:8px}
     .settings-row input,.store-setting input,.settings-group textarea{margin:0}
     .settings-row button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
-    .store-setting{display:grid;grid-template-columns:minmax(140px,1fr) auto 100px 100px;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #edf1f4}
+    .store-setting{display:grid;grid-template-columns:minmax(140px,1fr) auto 100px 100px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edf1f4}
     .store-setting label{display:flex;align-items:center;gap:6px;margin:0}
     .store-setting input[type=checkbox]{width:20px;height:20px}
-    .store-setting input[type=time]{padding:9px}
+    .store-setting input[type=time]{width:100%;min-width:0;height:36px;padding:6px;font-size:14px}
     #promo-settings{display:grid;gap:12px}
     .promo-setting{display:grid;gap:12px;padding:14px;border:1px solid #d5e0e5;border-radius:12px}
     .promo-setting label{margin:0}
@@ -45,7 +45,7 @@
     .promo-setting button{width:auto;margin:0;padding:10px 12px;background:#8d2b1d}
     .settings-group textarea{width:100%;min-height:84px;padding:12px;border:1px solid #b8cbd6;border-radius:12px;font:inherit;resize:vertical}
     #settings-message{min-height:20px;margin:0;color:#5e7387}
-    @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:1fr 1fr}.store-setting strong{grid-column:1/-1}}
+    @media(max-width:540px){main{padding:18px}.settings-row{grid-template-columns:minmax(0,1fr) 86px auto}.store-setting{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.store-setting strong{grid-column:1/-1}}
     #state{padding:14px;border-radius:12px;background:#e4f3e8;font-weight:750;text-align:center}
     #state.closed{background:#ffebe6;color:#8d2b1d}
     #message{min-height:24px;color:#8d2b1d}
@@ -85,6 +85,8 @@
           <legend>Tarife și localități</legend>
           <div id="delivery-fees"></div>
           <button id="add-locality" type="button">Adaugă localitate</button>
+          <button id="save-localities" type="button">Salvează setările localităților</button>
+          <p id="localities-message" role="status"></p>
         </fieldset>
         <fieldset class="settings-group">
           <legend>Program și disponibilitatea magazinelor</legend>
@@ -123,6 +125,7 @@
     const statisticsButton=document.getElementById('statistics-button');
     const statisticsResult=document.getElementById('statistics-result');
     const deliveryFees=document.getElementById('delivery-fees');
+    const localitiesMessage=document.getElementById('localities-message');
     const storeSettings=document.getElementById('store-settings');
     const promoSettings=document.getElementById('promo-settings');
     const announcementInput=document.getElementById('announcement');
@@ -301,9 +304,9 @@
       }
     });
 
-    function renderSettings(settings){
+    function renderDeliveryFees(fees){
       deliveryFees.replaceChildren();
-      for(const [locality,fee] of Object.entries(settings.deliveryFees)){
+      for(const [locality,fee] of Object.entries(fees)){
         const row=document.createElement('div');
         row.className='settings-row';
         const name=document.createElement('input');
@@ -328,6 +331,10 @@
         row.append(name,amount,remove);
         deliveryFees.append(row);
       }
+    }
+
+    function renderSettings(settings){
+      renderDeliveryFees(settings.deliveryFees);
       settingsStores=Object.entries(settings.stores);
       storeSettings.replaceChildren(...settingsStores.map(([store,setting])=>{
         const row=document.createElement('div');
@@ -458,6 +465,24 @@
       return current;
     }
 
+    function collectDeliveryFees(){
+      const current={};
+      for(const row of deliveryFees.children){
+        const locality=row.children[0].value.trim();
+        const feeText=row.children[1].value.trim();
+        const fee=Number(feeText);
+        if(!locality||!feeText||Object.hasOwn(current,locality)){
+          throw new Error('Completează un nume și un tarif unic pentru fiecare localitate.');
+        }
+        if(!Number.isInteger(fee)||fee<0||fee>2000){
+          throw new Error('Tariful fiecărei localități trebuie să fie un număr întreg între 0 și 2000 lei.');
+        }
+        current[locality]=fee;
+      }
+      if(!Object.keys(current).length)throw new Error('Păstrează cel puțin o localitate cu tarif.');
+      return current;
+    }
+
     document.getElementById('add-locality').addEventListener('click',()=>{
       let current;
       try{
@@ -469,6 +494,27 @@
       current.deliveryFees[`Localitate ${Object.keys(current.deliveryFees).length+1}`]=0;
       renderSettings(current);
       deliveryFees.lastElementChild?.children[0].focus();
+    });
+
+    document.getElementById('save-localities').addEventListener('click',async()=>{
+      const saveButton=document.getElementById('save-localities');
+      saveButton.disabled=true;
+      localitiesMessage.textContent='Se salvează tarifele și localitățile…';
+      try{
+        const nextDeliveryFees=collectDeliveryFees();
+        const currentSettings=await request('admin/settings');
+        const saved=await request('admin/settings',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...currentSettings,deliveryFees:nextDeliveryFees}),
+        });
+        renderDeliveryFees(saved.deliveryFees);
+        localitiesMessage.textContent='Tarifele și localitățile au fost salvate.';
+      }catch(error){
+        localitiesMessage.textContent=error.message;
+      }finally{
+        saveButton.disabled=false;
+      }
     });
 
     document.getElementById('add-promo').addEventListener('click',()=>{
