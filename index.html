@@ -506,6 +506,9 @@
       'Se trimite comanda…':'Заказ отправляется…',
       'Comanda a fost trimisă cu succes. Te vom contacta pentru confirmare.':'Заказ успешно отправлен. Мы свяжемся с вами для подтверждения.',
       'Nu s-a putut trimite comanda.':'Не удалось отправить заказ.',
+      'Nu s-a putut contacta serverul. Verifică conexiunea la internet și încearcă din nou.':'Не удалось связаться с сервером. Проверьте подключение к интернету и попробуйте ещё раз.',
+      'Nu s-au putut încărca recenziile. Verifică conexiunea la internet.':'Не удалось загрузить отзывы. Проверьте подключение к интернету.',
+      'Nu s-a putut trimite recenzia din cauza conexiunii. Încearcă din nou.':'Не удалось отправить отзыв из-за проблем с подключением. Попробуйте ещё раз.',
       'Eroare la trimitere.':'Ошибка при отправке.',
       'Introduceți numele medicamentelor dorite.':'Введите названия необходимых лекарств.',
       'Scrie fiecare produs pe o linie și pune prețul la final, de exemplu: Pizza × 2 — 120 lei. Totalul se calculează numai din prețurile scrise.':'Укажите каждый товар с новой строки и добавьте цену, например: Пицца × 2 — 120 леев. Сумма рассчитывается только по указанным ценам.',
@@ -740,6 +743,12 @@
       notice.dataset.sourceText=text;
       delete notice.dataset.promoOrderResult;
       notice.textContent=translateText(text);
+    }
+    function scrollToNotice(){
+      window.scrollTo({
+        top:0,
+        behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
+      });
     }
     function renderPromoOrderNotice(result){
       const base=result.reviewTokenSaved
@@ -1869,8 +1878,8 @@
       event.preventDefault();
       clearTimeout(successNoticeTimeout);
       successNoticeTimeout=undefined;
-      if(!ordersOpen){notice.className='notice error';setNoticeText(ordersClosedMessage);notice.style.display='block';submitButton.disabled=true;return;}
-      if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege produse din cel puțin un magazin înainte de a trimite comanda.');notice.style.display='block';window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}
+      if(!ordersOpen){notice.className='notice error';setNoticeText(ordersClosedMessage);notice.style.display='block';scrollToNotice();submitButton.disabled=true;return;}
+      if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege produse din cel puțin un magazin înainte de a trimite comanda.');notice.style.display='block';scrollToNotice();return;}
       if(!form.reportValidity())return;
       const option=localitySelect.selectedOptions[0],baseFee=Number(option.dataset.fee);
       if(!Number.isFinite(baseFee))return;
@@ -1879,6 +1888,7 @@
         notice.className='notice error';
         setNoticeText('Apasă „Aplică codul promoțional” și verifică numărul de telefon.');
         notice.style.display='block';
+        scrollToNotice();
         return;
       }
       const payload=Object.fromEntries(new FormData(form).entries());
@@ -1927,8 +1937,11 @@
         },20_000);
       }catch(error){
         notice.className='notice error';
-        setNoticeText(error.message||'Eroare la trimitere.');
+        setNoticeText(error instanceof TypeError
+          ?'Nu s-a putut contacta serverul. Verifică conexiunea la internet și încearcă din nou.'
+          :error.message||'Eroare la trimitere.');
         notice.style.display='block';
+        scrollToNotice();
       }finally{
         delete form.dataset.submitting;
         submitButton.disabled=false;
@@ -2050,7 +2063,9 @@
         reviewsScrollHint.hidden=true;
         const failure=document.createElement('p');
         failure.className='hint';
-        failure.textContent=error.message||translateText('Nu am putut încărca recenziile.');
+        failure.textContent=error instanceof TypeError
+          ?translateText('Nu s-au putut încărca recenziile. Verifică conexiunea la internet.')
+          :error.message||translateText('Nu am putut încărca recenziile.');
         reviewsList.append(failure);
       }
     }
@@ -2075,7 +2090,9 @@
         removeReviewOrderToken(orderToken);
         setReviewStatus('Recenzia a fost trimisă. Va apărea după aprobare.',true);
       }catch(error){
-        setReviewStatus(error.message||'Nu am putut trimite recenzia.',true);
+        setReviewStatus(error instanceof TypeError
+          ?translateText('Nu s-a putut trimite recenzia din cauza conexiunii. Încearcă din nou.')
+          :error.message||'Nu am putut trimite recenzia.',true);
       }finally{
         delete reviewForm.dataset.submitting;
         updateReviewTrigger();
