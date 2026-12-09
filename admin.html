@@ -132,7 +132,7 @@
           <div class="option-content">
           <p class="note">Alege un tip de promoție. Codurile sunt valabile 30 de zile de la prima introducere pentru fiecare telefon. Reducerea se aplică la livrare și nu poate depăși costul acesteia.</p>
           <div id="promo-create-actions">
-            <button id="add-regular-promo" type="button">Adaugă reducere la fiecare livrare</button>
+            <button id="add-regular-promo" type="button">Adaugă reducere o singură dată în 30 de zile</button>
             <button id="add-selected-order-promo" type="button">Adaugă reducere la o livrare aleasă</button>
           </div>
           <form id="promo-form" hidden>
@@ -305,11 +305,13 @@
           ?`Reducere de ${entry.reward} lei la livrarea a ${entry.rewardOrder}-a`
           :'';
         const discountDescription=entry.discount
-          ?`Reducere de ${entry.discount} lei la fiecare livrare`
+          ?`Reducere de ${entry.discount} lei (o singură dată în 30 de zile)`
           :'';
         type.textContent=[discountDescription,rewardDescription].filter(Boolean).join(' + ');
         const expiry=document.createElement('p');
-        expiry.textContent=`Expiră în ${entry.daysRemaining} ${entry.daysRemaining===1?'zi':'zile'} · ${new Date(entry.expiresAt).toLocaleString('ro-MD')}`;
+        expiry.textContent=entry.expiresAt
+          ?`Expiră în ${entry.daysRemaining} ${entry.daysRemaining===1?'zi':'zile'} · ${new Date(entry.expiresAt).toLocaleString('ro-MD')}`
+          :'Perioada de 30 de zile începe la prima comandă';
         card.append(heading,type,expiry);
         promoEntriesList.append(card);
       }
@@ -532,7 +534,7 @@
         const amount=document.createElement('p');
         amount.className='promo-setting-value';
         const descriptions=[];
-        if(promo.discount>0)descriptions.push(`${promo.discount} lei la fiecare livrare`);
+        if(promo.discount>0)descriptions.push(`${promo.discount} lei o singură dată în 30 de zile`);
         if(promo.reward>0)descriptions.push(`${promo.reward} lei la livrarea a ${promo.rewardOrder||5}-a`);
         amount.textContent=`Reducere ${descriptions.join(' + ')}`;
         info.append(heading,amount);
