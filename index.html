@@ -330,7 +330,7 @@
               <label class="field">Cod promoțional (opțional)<input id="promo-code" name="promoCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="Introdu codul dacă ai unul"></label>
               <button class="submit" id="apply-promo" type="button" aria-label="Aplică codul promoțional">Aplică</button>
             </div>
-            <p class="hint">Completează numărul de telefon și apasă „Aplică” pentru verificarea codului. Reducerea se scade din livrare după selectarea localității. Codul pentru a cincea livrare se poate folosi o singură dată cu același număr.</p>
+            <p class="hint">Completează numărul de telefon și apasă „Aplică” o singură dată. Codul rămâne legat de acest număr timp de 30 de zile; comenzile următoare sunt urmărite automat.</p>
             <p class="hint" id="promo-message" role="status" aria-live="polite"></p>
           </div>
           <label class="field"><span>Nume și prenume <span class="required-asterisk" aria-hidden="true">*</span></span><input type="text" name="name" autocomplete="name" maxlength="120" placeholder="Exemplu: Ion Baton" required></label>
@@ -779,10 +779,21 @@
         }
         if(result.promo.loyaltyBonus){
           parts.push(currentLanguage==='ru'
-            ?`Бонус за лояльность добавил ${result.promo.loyaltyBonus} леев.`
-            :`Bonusul de fidelitate a adăugat ${result.promo.loyaltyBonus} lei.`);
+            ?`Скидка за выбранную доставку составила ${result.promo.loyaltyBonus} леев.`
+            :`Reducerea pentru livrarea aleasă a fost de ${result.promo.loyaltyBonus} lei.`);
         }
         if(!result.promo.recorded)parts.push(translateText('Nu am putut salva progresul codului; contactează curierul.'));
+      }
+      if(result.promoStatus){
+        if(result.promoStatus.reward>0&&result.promoStatus.ordersUntilReward>0){
+          parts.push(currentLanguage==='ru'
+            ?`До скидки ${result.promoStatus.reward} леев на ${result.promoStatus.rewardOrder}-й доставке осталось ${result.promoStatus.ordersUntilReward}.`
+            :`Mai ai ${result.promoStatus.ordersUntilReward} ${result.promoStatus.ordersUntilReward===1?'livrare':'livrări'} până la reducerea de ${result.promoStatus.reward} lei la livrarea a ${result.promoStatus.rewardOrder}-a.`);
+        }else if(result.promoStatus.used){
+          parts.push(currentLanguage==='ru'
+            ?'Промокод использован. Другой код можно ввести через 30 дней после первого заказа.'
+            :'Codul a fost folosit. Alt cod poate fi introdus după 30 de zile de la prima comandă.');
+        }
       }
       if(result.statisticsRecorded===false)parts.push(translateText('Statistica comenzilor nu s-a putut actualiza.'));
       if(result.orderRecorded===false)parts.push(translateText('Comanda s-a trimis, dar istoricul din D1 nu s-a putut salva. Contactează curierul.'));
@@ -1660,7 +1671,7 @@
       const optionLabel=currentLanguage==='ru'?RU_LOCALITIES[option.value]||option.value:option.value;
       const baseFee=Number(option.dataset.fee),extraStoreCount=Math.max(0,orderByStore.size-1),extraFee=extraStoreCount*10;
       const undiscountedFee=baseFee+extraFee;
-      const discount=activePromo?Math.min(undiscountedFee,activePromo.discount):0;
+      const discount=activePromo?Math.min(undiscountedFee,getPromoDiscount(activePromo)):0;
       const totalFee=undiscountedFee-discount;
       const standardFee=extraStoreCount
         ?`${baseFee} ${translateText('lei')} + ${extraFee} ${translateText('lei')} ${translateText('pentru')} ${extraStoreCount===1?translateText('un magazin suplimentar'):translateText('magazine suplimentare')}`
@@ -1680,16 +1691,30 @@
     function promoApplicationMessage(promo){
       const rewardMessage=promo.reward
         ?currentLanguage==='ru'
-          ?` Скидка ${promo.reward} леев применяется к ${promo.rewardOrder}-й доставке.`
-          :` Reducerea de ${promo.reward} lei se aplică la a ${promo.rewardOrder}-a livrare.`
+          ?promo.ordersUntilReward>0
+            ?` Осталось ${promo.ordersUntilReward} доставок до скидки ${promo.reward} леев на ${promo.rewardOrder}-й доставке.`
+            :` Скидка ${promo.reward} леев применяется к ${promo.rewardOrder}-й доставке.`
+          :promo.ordersUntilReward>0
+            ?` Mai ai ${promo.ordersUntilReward} ${promo.ordersUntilReward===1?'livrare':'livrări'} până la reducerea de ${promo.reward} lei la livrarea a ${promo.rewardOrder}-a.`
+            :` Reducerea de ${promo.reward} lei se aplică la a ${promo.rewardOrder}-a livrare.`
         :'';
-      let text=promo.discount===0
+      let text=promo.used
+        ?currentLanguage==='ru'
+          ?`Промокод ${promo.code} уже использован. Другой код можно будет ввести после 30 дней.`
+          :`Codul ${promo.code} a fost folosit. Alt cod poate fi introdus după expirarea celor 30 de zile.`
+        :promo.discount===0
         ?`${currentLanguage==='ru'?'Промокод применён.':'Cod aplicat.'}${rewardMessage}`
         :currentLanguage==='ru'
-          ?`Промокод применён: скидка ${promo.discount} леев на доставку.${rewardMessage}`
-          :`${translateText('Cod aplicat: reducere')} ${promo.discount} ${translateText('lei la livrare')}.${rewardMessage}`;
+          ?`Промокод применён: скидка ${promo.discount} леев на одну доставку.${rewardMessage}`
+          :`${translateText('Cod aplicat: reducere')} ${promo.discount} ${translateText('lei o singură dată la livrare')}.${rewardMessage}`;
       if(!localitySelect.value)text+=` ${translateText('Alege localitatea pentru a vedea reducerea în costul livrării.')}`;
       return text;
+    }
+    function getPromoDiscount(promo){
+      if(promo.used)return 0;
+      const regularDiscount=promo.discount>0&&promo.completedOrders===0?promo.discount:0;
+      const selectedDiscount=promo.reward>0&&promo.completedOrders+1===promo.rewardOrder?promo.reward:0;
+      return regularDiscount+selectedDiscount;
     }
     function setPromoMessage(text,state='info'){
       promoMessage.textContent=text;
@@ -1704,13 +1729,57 @@
       updateDeliveryPrice();
     }
     function handlePromoInput(){
+      promoStatusSequence+=1;
+      clearTimeout(promoStatusTimeout);
       clearAppliedPromo();
-      if(!promoCodeInput.value.trim())return;
+      if(!promoCodeInput.value.trim()){
+        if(phoneInput.value.replace(/\D/gu,'').length>=7){
+          const sequence=promoStatusSequence;
+          promoStatusTimeout=setTimeout(()=>refreshPromoStatus(sequence),350);
+        }
+        return;
+      }
       if(!phoneInput.value.trim()){
         setPromoMessage(translateText('Introdu numărul de telefon pentru a aplica codul promoțional.'),'error');
         return;
       }
       setPromoMessage(translateText('Apasă „Aplică” pentru validarea codului promoțional.'));
+    }
+    let promoStatusSequence=0,promoStatusTimeout;
+    async function refreshPromoStatus(sequence){
+      const phone=phoneInput.value.trim();
+      if(promoCodeInput.value.trim()||phone.replace(/\D/gu,'').length<7)return;
+      try{
+        const response=await fetch(new URL('promo/status',ORDER_API_URL),{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({phone}),
+          cache:'no-store',
+        });
+        const result=await response.json().catch(()=>({}));
+        if(sequence!==promoStatusSequence||phone!==phoneInput.value.trim())return;
+        if(!response.ok||result.ok!==true)throw new Error(result.error||translateText('Nu s-a putut verifica starea codului promoțional.'));
+        if(!result.active){
+          activePromo=null;
+          setPromoMessage('');
+          updateDeliveryPrice();
+          return;
+        }
+        activePromo={
+          code:result.code,
+          discount:result.discount,
+          reward:result.reward,
+          rewardOrder:result.rewardOrder,
+          completedOrders:result.completedOrders,
+          ordersUntilReward:result.ordersUntilReward,
+          used:result.used,
+        };
+        setPromoMessage(promoApplicationMessage(activePromo),result.used?'info':'success');
+        updateDeliveryPrice();
+      }catch(error){
+        if(sequence!==promoStatusSequence)return;
+        setPromoMessage(error.message||translateText('Nu s-a putut verifica starea codului promoțional.'),'error');
+      }
     }
     promoCodeInput.addEventListener('input',handlePromoInput);
     phoneInput.addEventListener('input',handlePromoInput);
@@ -1742,7 +1811,15 @@
           ||![0,5,10,20,30,40,50].includes(result.reward)
           ||(result.reward>0&&(!Number.isInteger(result.rewardOrder)||result.rewardOrder<2||result.rewardOrder>10)))throw new Error(translateText('Răspunsul codului promoțional nu este valid.'));
         if(validationSequence!==promoValidationSequence)return;
-        activePromo={code:result.code,discount:result.discount,reward:result.reward,rewardOrder:result.rewardOrder};
+        activePromo={
+          code:result.code,
+          discount:result.discount,
+          reward:result.reward,
+          rewardOrder:result.rewardOrder,
+          completedOrders:result.completedOrders,
+          ordersUntilReward:result.ordersUntilReward,
+          used:result.used,
+        };
         promoCodeInput.value=result.code;
         setPromoMessage(promoApplicationMessage(activePromo),'success');
         updateDeliveryPrice();
@@ -1954,7 +2031,7 @@
       }
       const payload=Object.fromEntries(new FormData(form).entries());
       const undiscountedFee=baseFee+Math.max(0,orderByStore.size-1)*10;
-      payload.deliveryFee=undiscountedFee-(activePromo?Math.min(undiscountedFee,activePromo.discount):0);
+      payload.deliveryFee=undiscountedFee-(activePromo?Math.min(undiscountedFee,getPromoDiscount(activePromo)):0);
       payload.promoCode=activePromo?.code||'';
       payload.orders=Array.from(orderByStore,([store,items])=>({store,items}));
       form.dataset.submitting='true';
@@ -1971,6 +2048,7 @@
           discount:result.deliveryDiscount,
           loyaltyBonus:result.loyaltyBonus,
           recorded:result.promoRecorded,
+          status:result.promoStatus,
         }:null;
         form.reset();
         orderByStore.clear();
@@ -1981,7 +2059,7 @@
         renderSummary();
         updateDeliveryPrice();
         notice.className='notice success';
-        const promoNotice={reviewTokenSaved,promo:appliedPromo,statisticsRecorded:result.statisticsRecorded};
+        const promoNotice={reviewTokenSaved,promo:appliedPromo,promoStatus:result.promoStatus,statisticsRecorded:result.statisticsRecorded,orderRecorded:result.orderRecorded};
         notice.dataset.promoOrderResult=JSON.stringify(promoNotice);
         notice.dataset.sourceText=reviewTokenSaved
           ?'Comanda a fost trimisă cu succes. Poți lăsa o recenzie pentru această comandă.'

@@ -6,8 +6,8 @@ const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
-const PROMO_REWARD_USED_MESSAGE = 'Reducerea pentru acest cod a fost deja folosită cu acest număr de telefon. Folosește un alt cod promoțional.';
 const PROMO_ENTRY_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const PROMO_PHONE_LOCKED_MESSAGE = 'Acest număr de telefon are deja un cod promoțional activ. Poți folosi alt cod după expirarea perioadei de 30 de zile.';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
@@ -132,23 +132,26 @@ async function getPromoProgress(env, promo, entry) {
     SELECT COUNT(*) AS completed_orders,
       MAX(CASE WHEN loyalty_bonus > 0 THEN 1 ELSE 0 END) AS reward_used
     FROM orders
-    WHERE promo_entry_id = ? AND status = 'accepted'
+    WHERE promo_entry_id = ? AND status IN ('accepted', 'pending')
   `).bind(entry.id).first();
   const completedOrders = progress.completed_orders;
   const rewardUsed = progress.reward_used === 1;
   const nextOrder = completedOrders + 1;
-  const loyaltyBonus = !rewardUsed && promo.reward > 0 && nextOrder % promo.rewardOrder === 0 ? promo.reward : 0;
+  const loyaltyBonus = !rewardUsed && promo.reward > 0 && nextOrder === promo.rewardOrder ? promo.reward : 0;
+  const discountUsed = promo.discount > 0 && completedOrders > 0;
   return {
     code: promo.code,
     discount: promo.discount,
+    reward: promo.reward,
     rewardOrder: promo.rewardOrder,
     loyaltyBonus,
+    discountUsed,
     completedOrders,
-    ordersUntilReward: promo.rewardOrder - (completedOrders % promo.rewardOrder),
+    ordersUntilReward: Math.max(0, promo.rewardOrder - completedOrders),
     customerHash: entry.customerHash,
     entryId: entry.id,
     rewardUsed,
-    expiresAt: entry.expiresAt,
+    expiresAt: entry.firstOrderAt ? entry.expiresAt : null,
   };
 }
 
@@ -170,26 +173,42 @@ async function updateOrderRecordStatus(env, id, status, acceptedAt = null) {
   }
 }
 
+async function startPromoEntryWindow(env, entryId, startedAt) {
+  try {
+    await env.PROMO_DB.prepare(`
+      UPDATE promo_entries
+      SET first_order_at = ?, expires_at = ?
+      WHERE id = ? AND first_order_at IS NULL
+    `).bind(startedAt, startedAt + PROMO_ENTRY_DURATION_MS, entryId).run();
+    return true;
+  } catch (error) {
+    console.error(`Nu am putut porni perioada promoțională pentru intrarea ${entryId}:`, error);
+    return false;
+  }
+}
+
 async function getPromoEntry(env, promo, phone, create = false) {
   if (!env.PROMO_DB) throw new Error('Baza de date promoționale D1 nu este configurată.');
   const customerHash = await getPromoCustomerHash(phone, env);
   const now = Date.now();
   await env.PROMO_DB.prepare('DELETE FROM promo_entries WHERE expires_at <= ?').bind(now).run();
   if (create) {
+    const activeEntry = await env.PROMO_DB.prepare(`
+      SELECT id, phone, phone_hash, code, promo_type, discount, reward, reward_order, entered_at, expires_at, first_order_at
+      FROM promo_entries
+      WHERE phone_hash = ? AND expires_at > ?
+    `).bind(customerHash, now).first();
+    if (activeEntry && activeEntry.code !== promo.code) {
+      const error = new Error(PROMO_PHONE_LOCKED_MESSAGE);
+      error.code = 'PROMO_PHONE_LOCKED';
+      throw error;
+    }
+    if (activeEntry) return promoEntryFromRow(activeEntry);
     await env.PROMO_DB.prepare(`
       INSERT INTO promo_entries (
         id, phone_hash, phone, code, promo_type, discount, reward, reward_order, entered_at, expires_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(phone_hash, code) DO UPDATE SET
-        id = excluded.id,
-        phone = excluded.phone,
-        promo_type = excluded.promo_type,
-        discount = excluded.discount,
-        reward = excluded.reward,
-        reward_order = excluded.reward_order,
-        entered_at = excluded.entered_at,
-        expires_at = excluded.expires_at
-      WHERE promo_entries.expires_at <= excluded.entered_at
+      ON CONFLICT(phone_hash) DO NOTHING
     `).bind(
       crypto.randomUUID(),
       customerHash,
@@ -200,21 +219,46 @@ async function getPromoEntry(env, promo, phone, create = false) {
       promo.reward,
       promo.rewardOrder,
       now,
-      now + PROMO_ENTRY_DURATION_MS,
+      Number.MAX_SAFE_INTEGER,
     ).run();
   }
   const row = await env.PROMO_DB.prepare(`
-    SELECT id, phone, phone_hash, entered_at, expires_at
+    SELECT id, phone, phone_hash, code, promo_type, discount, reward, reward_order, entered_at, expires_at, first_order_at
     FROM promo_entries
-    WHERE phone_hash = ? AND code = ? AND expires_at > ?
-  `).bind(customerHash, promo.code, now).first();
+    WHERE phone_hash = ? AND expires_at > ?
+  `).bind(customerHash, now).first();
   if (!row) return null;
+  if (promo && row.code !== promo.code) {
+    const error = new Error(PROMO_PHONE_LOCKED_MESSAGE);
+    error.code = 'PROMO_PHONE_LOCKED';
+    throw error;
+  }
+  return promoEntryFromRow(row);
+}
+
+function promoEntryFromRow(row) {
   return {
     id: row.id,
     phone: row.phone,
     customerHash: row.phone_hash,
+    code: row.code,
+    promoType: row.promo_type,
+    discount: row.discount,
+    reward: row.reward,
+    rewardOrder: row.reward_order,
     enteredAt: row.entered_at,
     expiresAt: row.expires_at,
+    firstOrderAt: row.first_order_at,
+  };
+}
+
+function promoSettingsFromEntry(entry) {
+  return {
+    code: entry.code,
+    enabled: true,
+    discount: entry.discount,
+    reward: entry.reward,
+    rewardOrder: entry.rewardOrder,
   };
 }
 
@@ -475,6 +519,40 @@ export default {
         return json({ ok: false, error: 'Nu am putut încărca setările site-ului.' }, 503, origin);
       }
     }
+    if (pathname === '/promo/status' && request.method === 'POST') {
+      if (!env.PROMO_DB) return json({ ok: false, error: 'Serviciul de promoții nu este disponibil.' }, 503, origin);
+      let input;
+      try {
+        input = await request.json();
+      } catch {
+        return json({ ok: false, error: 'Datele numărului de telefon nu sunt valide.' }, 400, origin);
+      }
+      const phone = typeof input?.phone === 'string' ? input.phone : '';
+      try {
+        const entry = await getPromoEntry(env, null, phone);
+        if (!entry) return json({ ok: true, active: false }, 200, origin);
+        const promo = promoSettingsFromEntry(entry);
+        const progress = await getPromoProgress(env, promo, entry);
+        return json({
+          ok: true,
+          active: true,
+          code: promo.code,
+          discount: promo.discount,
+          reward: promo.reward,
+          rewardOrder: promo.reward ? promo.rewardOrder : null,
+          completedOrders: progress.completedOrders,
+          ordersUntilReward: progress.ordersUntilReward,
+          used: progress.rewardUsed || progress.discountUsed,
+          expiresAt: entry.firstOrderAt ? entry.expiresAt : null,
+        }, 200, origin);
+      } catch (error) {
+        const invalidPhone = isPromoPhoneError(error);
+        return json({
+          ok: false,
+          error: invalidPhone ? error.message : 'Serviciul de promoții nu este disponibil.',
+        }, invalidPhone ? 400 : 503, origin);
+      }
+    }
     if (pathname === '/promo/validate' && request.method === 'POST') {
       if (!env.ORDERS_STATUS || !env.PROMO_DB) return json({ ok: false, error: 'Serviciul de promoții nu este disponibil.' }, 503, origin);
       let input;
@@ -490,25 +568,34 @@ export default {
       }
       try {
         const settings = await getAdminSettings(env);
-        const promo = settings.promos.find(item => item.code === code && item.enabled);
+        let entry = await getPromoEntry(env, null, phone);
+        if (entry && entry.code !== code) {
+          return json({ ok: false, error: PROMO_PHONE_LOCKED_MESSAGE }, 409, origin);
+        }
+        let promo = entry ? promoSettingsFromEntry(entry) : settings.promos.find(item => item.code === code && item.enabled);
         if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 404, origin);
-        const entry = await getPromoEntry(env, promo, phone, true);
+        if (!entry) {
+          entry = await getPromoEntry(env, promo, phone, true);
+          if (!entry) throw new Error('Codul promoțional nu a putut fi activat.');
+        }
         const progress = await getPromoProgress(env, promo, entry);
-        if (progress.rewardUsed) return json({ ok: false, error: PROMO_REWARD_USED_MESSAGE }, 409, origin);
         return json({
           ok: true,
           code: promo.code,
           discount: promo.discount,
           reward: promo.reward,
           rewardOrder: promo.reward ? promo.rewardOrder : null,
+          completedOrders: progress.completedOrders,
+          ordersUntilReward: progress.ordersUntilReward,
+          used: progress.rewardUsed || progress.discountUsed,
           expiresAt: progress.expiresAt,
         }, 200, origin);
       } catch (error) {
         const invalidPhone = isPromoPhoneError(error);
         return json({
           ok: false,
-          error: invalidPhone ? error.message : 'Serviciul de promoții nu este disponibil.',
-        }, invalidPhone ? 400 : 503, origin);
+          error: invalidPhone || error.code === 'PROMO_PHONE_LOCKED' ? error.message : 'Serviciul de promoții nu este disponibil.',
+        }, invalidPhone ? 400 : error.code === 'PROMO_PHONE_LOCKED' ? 409 : 503, origin);
       }
     }
     if (pathname === '/visit' && request.method === 'POST') {
@@ -628,7 +715,7 @@ export default {
         const now = Date.now();
         await env.PROMO_DB.prepare('DELETE FROM promo_entries WHERE expires_at <= ?').bind(now).run();
         const { results } = await env.PROMO_DB.prepare(`
-          SELECT phone, code, promo_type, discount, reward, reward_order, entered_at, expires_at
+          SELECT phone, code, promo_type, discount, reward, reward_order, entered_at, expires_at, first_order_at
           FROM promo_entries
           WHERE expires_at > ?
           ORDER BY expires_at ASC
@@ -642,8 +729,10 @@ export default {
             reward: entry.reward,
             rewardOrder: entry.reward_order,
             enteredAt: entry.entered_at,
-            expiresAt: entry.expires_at,
-            daysRemaining: Math.max(1, Math.ceil((entry.expires_at - now) / (24 * 60 * 60 * 1000))),
+            expiresAt: entry.first_order_at ? entry.expires_at : null,
+            daysRemaining: entry.first_order_at
+              ? Math.max(1, Math.ceil((entry.expires_at - now) / (24 * 60 * 60 * 1000)))
+              : null,
           })),
         }, 200, origin);
       } catch {
@@ -839,30 +928,44 @@ export default {
     const storeSurcharge = Math.max(0, orders.length - 1) * 10;
     const undiscountedFee = baseFee + storeSurcharge;
     let standardDiscount = 0;
-    const promoCode = (order.promoCode || '').trim().toUpperCase();
+    let promoCode = (order.promoCode || '').trim().toUpperCase();
     let promoProgress;
     let deliveryDiscount = 0;
     if (promoCode) {
       if (!/^[A-Z0-9_-]{3,32}$/u.test(promoCode)) {
         return json({ ok: false, error: 'Codul promoțional nu este valid.' }, 400, origin);
       }
-      const promo = settings.promos.find(item => item.code === promoCode && item.enabled);
-      if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 400, origin);
-      try {
-        const entry = await getPromoEntry(env, promo, order.phone);
-        if (!entry) {
-          return json({ ok: false, error: 'Codul promoțional a expirat sau nu a fost validat. Aplică din nou codul pentru acest număr de telefon.' }, 409, origin);
-        }
-        promoProgress = await getPromoProgress(env, promo, entry);
-      } catch (error) {
-        const invalidPhone = isPromoPhoneError(error);
-        return json({
-          ok: false,
-          error: invalidPhone ? error.message : 'Serviciul de promoții nu este disponibil.',
-        }, invalidPhone ? 400 : 503, origin);
+    }
+    try {
+      const phoneDigits = order.phone.replace(/\D/gu, '');
+      const entry = promoCode || (phoneDigits.length >= 7 && phoneDigits.length <= 15)
+        ? await getPromoEntry(env, null, order.phone)
+        : null;
+      if (entry && promoCode && entry.code !== promoCode) {
+        return json({ ok: false, error: PROMO_PHONE_LOCKED_MESSAGE }, 409, origin);
       }
-      if (promoProgress.rewardUsed) return json({ ok: false, error: PROMO_REWARD_USED_MESSAGE }, 400, origin);
-      standardDiscount = promo.discount;
+      if (promoCode && !entry) {
+        return json({ ok: false, error: 'Codul promoțional a expirat sau nu a fost validat. Aplică din nou codul pentru acest număr de telefon.' }, 409, origin);
+      }
+      if (entry) {
+        const promo = promoSettingsFromEntry(entry);
+        promoCode = promo.code;
+        promoProgress = await getPromoProgress(env, promo, entry);
+      } else if (promoCode) {
+        const promo = settings.promos.find(item => item.code === promoCode && item.enabled);
+        if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 400, origin);
+      }
+    } catch (error) {
+      const invalidPhone = isPromoPhoneError(error);
+      return json({
+        ok: false,
+        error: invalidPhone || error.code === 'PROMO_PHONE_LOCKED' ? error.message : 'Serviciul de promoții nu este disponibil.',
+      }, invalidPhone ? 400 : error.code === 'PROMO_PHONE_LOCKED' ? 409 : 503, origin);
+    }
+    if (promoProgress) {
+      standardDiscount = !promoProgress.discountUsed && promoProgress.completedOrders === 0
+        ? promoProgress.discount
+        : 0;
       const appliedStandardDiscount = Math.min(undiscountedFee, standardDiscount);
       promoProgress.appliedLoyaltyBonus = Math.min(
         promoProgress.loyaltyBonus,
@@ -888,6 +991,22 @@ export default {
     const paymentTotalLine = productsComplete
       ? `TOTAL DE PLATĂ: ${formatAmount(totalCents)} lei`
       : `TOTAL PARȚIAL: ${formatAmount(totalCents)} lei (nu include produsele fără preț indicat)`;
+
+    if (promoProgress) {
+      try {
+        const currentEntry = await getPromoEntry(env, null, order.phone);
+        const currentProgress = currentEntry
+          ? await getPromoProgress(env, promoSettingsFromEntry(currentEntry), currentEntry)
+          : null;
+        if (!currentProgress || currentProgress.entryId !== promoProgress.entryId
+          || currentProgress.completedOrders !== promoProgress.completedOrders
+          || currentProgress.rewardUsed !== promoProgress.rewardUsed) {
+          return json({ ok: false, error: 'O comandă pentru acest cod tocmai a fost înregistrată. Verifică reducerea și trimite din nou comanda.' }, 409, origin);
+        }
+      } catch {
+        return json({ ok: false, error: 'Nu am putut verifica starea codului promoțional. Încearcă din nou.' }, 503, origin);
+      }
+    }
 
     const text = [
       '🛍 COMANDĂ NOUĂ',
@@ -928,11 +1047,12 @@ export default {
     try {
       await env.PROMO_DB.prepare(`
         INSERT INTO orders (
-          id, status, promo_entry_id, promo_code, delivery_fee, delivery_discount, loyalty_bonus, created_at
-        ) VALUES (?, 'pending', ?, ?, ?, ?, ?, ?)
+          id, status, promo_entry_id, promo_order_number, promo_code, delivery_fee, delivery_discount, loyalty_bonus, created_at
+        ) VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         orderRecordId,
         promoProgress?.entryId || null,
+        promoProgress ? promoProgress.completedOrders + 1 : null,
         promoProgress?.code || null,
         expectedFee,
         deliveryDiscount,
@@ -941,6 +1061,12 @@ export default {
       ).run();
     } catch (error) {
       await discardReviewOrderToken(env, reviewOrderKey);
+      if (error instanceof Error && (
+        error.message.includes('orders_one_pending_promo_idx')
+        || error.message.includes('orders_unique_promo_order_idx')
+      )) {
+        return json({ ok: false, error: 'O comandă pentru acest cod tocmai a fost înregistrată sau este în curs de procesare. Verifică starea înainte să trimiți alta.' }, 409, origin);
+      }
       console.error('Nu s-a putut salva comanda în D1 înainte de trimitere:', error);
       return json({ ok: false, error: 'Nu am putut salva comanda în baza de date. Încearcă din nou.' }, 503, origin);
     }
@@ -967,7 +1093,27 @@ export default {
       await updateOrderRecordStatus(env, orderRecordId, 'rejected');
       return json({ ok: false, error: 'Telegram nu a acceptat mesajul. Verifică configurarea botului.' }, 502, origin);
     }
-    const orderRecorded = await updateOrderRecordStatus(env, orderRecordId, 'accepted', Date.now());
+    const acceptedAt = Date.now();
+    const orderRecorded = await updateOrderRecordStatus(env, orderRecordId, 'accepted', acceptedAt);
+    const promoWindowStarted = promoProgress && orderRecorded
+      ? await startPromoEntryWindow(env, promoProgress.entryId, acceptedAt)
+      : true;
+    let promoStatus = null;
+    if (promoProgress && orderRecorded) {
+      const completedOrders = promoProgress.completedOrders + 1;
+      const rewardUsed = promoProgress.rewardUsed || promoProgress.appliedLoyaltyBonus > 0;
+      const discountUsed = promoProgress.discountUsed || standardDiscount > 0;
+      promoStatus = {
+        code: promoProgress.code,
+        discount: promoProgress.discount,
+        reward: promoProgress.reward,
+        rewardOrder: promoProgress.rewardOrder,
+        completedOrders,
+        ordersUntilReward: Math.max(0, promoProgress.rewardOrder - completedOrders),
+        used: rewardUsed || discountUsed,
+        expiresAt: promoProgress.expiresAt ?? acceptedAt + PROMO_ENTRY_DURATION_MS,
+      };
+    }
     let statisticsRecorded = true;
     try {
       const orderDate = getChisinauDate(new Date());
@@ -984,8 +1130,9 @@ export default {
       reviewToken,
       orderRecorded,
       statisticsRecorded,
-      promoRecorded: !promoProgress || orderRecorded,
+      promoRecorded: !promoProgress || (orderRecorded && promoWindowStarted),
       promoCode: promoProgress?.code || '',
+      promoStatus,
       deliveryDiscount,
       loyaltyBonus: promoProgress?.appliedLoyaltyBonus || 0,
     }, 200, origin);
