@@ -7,6 +7,8 @@ const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
 const PROMO_USES_PREFIX = 'promo-use:';
+const PROMO_REWARD_USED_PREFIX = 'promo-reward-used:';
+const PROMO_REWARD_USED_MESSAGE = 'Codul de bonus pentru a cincea livrare a fost deja folosit cu acest număr de telefon. Folosește un alt cod promoțional.';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
 const MAX_REVIEW_COMMENT_LENGTH = 200;
@@ -115,12 +117,14 @@ async function getPromoCustomerHash(phone, env) {
 
 async function getPromoProgress(env, promo, phone) {
   const customerHash = await getPromoCustomerHash(phone, env);
+  const rewardUsed = promo.reward > 0
+    && await env.ORDERS_STATUS.get(`${PROMO_REWARD_USED_PREFIX}${promo.code}:${customerHash}`) !== null;
   let completedOrders = 0;
   await listPrefixedKeys(env, `${PROMO_USES_PREFIX}${promo.code}:${customerHash}:`, () => {
     completedOrders += 1;
   });
   const nextOrder = completedOrders + 1;
-  const loyaltyBonus = nextOrder % 5 === 0 ? promo.reward : 0;
+  const loyaltyBonus = !rewardUsed && nextOrder % 5 === 0 ? promo.reward : 0;
   return {
     code: promo.code,
     discount: promo.discount,
@@ -128,6 +132,7 @@ async function getPromoProgress(env, promo, phone) {
     completedOrders,
     ordersUntilReward: 5 - (completedOrders % 5),
     customerHash,
+    rewardUsed,
   };
 }
 
@@ -405,7 +410,8 @@ export default {
         const settings = await getAdminSettings(env);
         const promo = settings.promos.find(item => item.code === code && item.enabled);
         if (!promo) return json({ ok: false, error: 'Codul promoțional nu există sau nu mai este activ.' }, 404, origin);
-        await getPromoCustomerHash(phone, env);
+        const progress = await getPromoProgress(env, promo, phone);
+        if (progress.rewardUsed) return json({ ok: false, error: PROMO_REWARD_USED_MESSAGE }, 409, origin);
         return json({
           ok: true,
           code: promo.code,
@@ -725,6 +731,7 @@ export default {
       } catch (error) {
         return json({ ok: false, error: error.message || 'Nu am putut verifica acest cod promoțional.' }, 400, origin);
       }
+      if (promoProgress.rewardUsed) return json({ ok: false, error: PROMO_REWARD_USED_MESSAGE }, 400, origin);
       standardDiscount = promo.discount;
       const appliedStandardDiscount = Math.min(undiscountedFee, standardDiscount);
       promoProgress.appliedLoyaltyBonus = Math.min(
@@ -821,6 +828,12 @@ export default {
     let promoRecorded = !promoProgress;
     if (promoProgress) {
       try {
+        if (promoProgress.appliedLoyaltyBonus > 0) {
+          await env.ORDERS_STATUS.put(
+            `${PROMO_REWARD_USED_PREFIX}${promoProgress.code}:${promoProgress.customerHash}`,
+            '1',
+          );
+        }
         await env.ORDERS_STATUS.put(
           `${PROMO_USES_PREFIX}${promoProgress.code}:${promoProgress.customerHash}:${crypto.randomUUID()}`,
           '1',

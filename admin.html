@@ -32,7 +32,9 @@
     .store-setting label{display:flex;align-items:center;gap:6px;margin:0}
     .store-setting input[type=checkbox]{width:20px;height:20px}
     .store-setting input[type=time]{width:100%;min-width:0;height:36px;padding:6px;font-size:14px}
-    #promo-settings{display:grid;gap:12px}
+    .promo-group{margin:16px 0;padding:12px;border:1px solid #d5e0e5;border-radius:12px;background:#f8fbfd}
+    .promo-group h3{margin:0 0 10px;font-size:16px}
+    .promo-list{display:grid;gap:12px}
     .promo-setting{border:1px solid #d5e0e5;border-radius:12px;background:#fff}
     .promo-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;cursor:pointer;list-style:none}
     .promo-summary::-webkit-details-marker{display:none}
@@ -120,10 +122,21 @@
         <details class="admin-option">
           <summary>Coduri promoționale</summary>
           <div class="option-content">
-          <p class="note">Scrie codul, apoi alege o singură sumă: fie reducerea la fiecare comandă, fie bonusul la fiecare a cincea comandă. Bonusul se acordă pentru același cod și număr de telefon, la fiecare a cincea comandă acceptată. Reducerea nu poate depăși costul livrării.</p>
-          <div id="promo-settings"></div>
-          <p id="promo-empty" class="note" hidden>Nu există coduri promoționale. Adaugă un cod și salvează setările.</p>
-          <button id="add-promo" type="button">Adaugă cod promoțional</button>
+          <p class="note">Editează codurile aici, activează sau dezactivează fiecare cod și apoi apasă „Salvează promoțiile”. Codurile de livrare la a cincea comandă se pot folosi o singură dată pentru același număr; pentru o nouă recompensă, creează un cod diferit. Reducerea nu poate depăși costul livrării.</p>
+          <section class="promo-group">
+            <h3>Reducere la fiecare comandă</h3>
+            <div id="regular-promo-settings" class="promo-list"></div>
+            <p id="regular-promo-empty" class="note">Nu există coduri cu reducere la fiecare comandă.</p>
+            <button id="add-regular-promo" type="button">Adaugă cod pentru fiecare comandă</button>
+          </section>
+          <section class="promo-group">
+            <h3>Bonus la a cincea livrare</h3>
+            <div id="fifth-promo-settings" class="promo-list"></div>
+            <p id="fifth-promo-empty" class="note">Nu există coduri pentru bonus la a cincea livrare.</p>
+            <button id="add-fifth-promo" type="button">Adaugă cod pentru a cincea livrare</button>
+          </section>
+          <button id="save-promos" type="button">Salvează promoțiile</button>
+          <p id="promo-message" role="status"></p>
           </div>
         </details>
         <details class="admin-option">
@@ -156,8 +169,11 @@
     const deliveryFees=document.getElementById('delivery-fees');
     const localitiesMessage=document.getElementById('localities-message');
     const storeSettings=document.getElementById('store-settings');
-    const promoSettings=document.getElementById('promo-settings');
-    const promoEmpty=document.getElementById('promo-empty');
+    const regularPromoSettings=document.getElementById('regular-promo-settings');
+    const fifthPromoSettings=document.getElementById('fifth-promo-settings');
+    const regularPromoEmpty=document.getElementById('regular-promo-empty');
+    const fifthPromoEmpty=document.getElementById('fifth-promo-empty');
+    const promoMessage=document.getElementById('promo-message');
     const announcementInput=document.getElementById('announcement');
     const settingsMessage=document.getElementById('settings-message');
     const message=document.getElementById('message');
@@ -166,7 +182,6 @@
     let password='';
     let isClosed=false;
     let settingsStores=[];
-    let settingsPromos=[];
 
     async function request(path,options={}){
       const response=await fetch(new URL(path,API),{
@@ -412,11 +427,17 @@
         row.dataset.store=store;
         return row;
       }));
-      settingsPromos=settings.promos;
-      promoSettings.replaceChildren(...settingsPromos.map((promo,index)=>{
+      renderPromoSettings(settings.promos);
+      announcementInput.value=settings.announcement;
+    }
+
+    function renderPromoSettings(promos){
+      let index=0;
+      const renderPromo=(promo)=>{
+        const promoIndex=index++;
         const row=document.createElement('details');
         row.className='promo-setting';
-        row.open=!promo.code;
+        row.open=true;
         const summary=document.createElement('summary');
         summary.className='promo-summary';
         const summaryCode=document.createElement('strong');
@@ -448,7 +469,7 @@
             const label=document.createElement('label');
             const radio=document.createElement('input');
             radio.type='radio';
-            radio.name=`promo-${index}-${field}`;
+            radio.name=`promo-${promoIndex}-${field}`;
             radio.value=value;
             radio.checked=value===selected;
             radio.dataset.promoAmount=field;
@@ -480,18 +501,17 @@
         remove.textContent='Șterge';
         remove.addEventListener('click',()=>{
           row.remove();
-          promoEmpty.hidden=promoSettings.children.length>0;
+          regularPromoEmpty.hidden=regularPromoSettings.children.length>0;
+          fifthPromoEmpty.hidden=fifthPromoSettings.children.length>0;
         });
         function updatePromoSummary(){
           const discountAmount=Number(row.querySelector('[data-promo-amount="discount"]:checked')?.value||0);
           const rewardAmount=Number(row.querySelector('[data-promo-amount="reward"]:checked')?.value||0);
-          const amountText=discountAmount&&rewardAmount
-            ?`${discountAmount} lei/comandă + ${rewardAmount} lei/a 5-a comandă`
-            :discountAmount
-              ?`${discountAmount} lei la fiecare comandă`
-              :rewardAmount
-                ?`${rewardAmount} lei la a 5-a comandă`
-                :'Alege reducerea';
+          const amountText=discountAmount
+            ?`${discountAmount} lei la fiecare comandă`
+            :rewardAmount
+              ?`${rewardAmount} lei la a 5-a livrare`
+              :'Alege reducerea';
           summaryCode.textContent=code.value.trim().toUpperCase()||'Cod nou';
           summaryValue.textContent=`${amountText} · ${enabled.checked?'Activ':'Inactiv'}`;
         }
@@ -499,9 +519,41 @@
         row.append(summary,editor);
         updatePromoSummary();
         return row;
-      }));
-      promoEmpty.hidden=settingsPromos.length>0;
-      announcementInput.value=settings.announcement;
+      };
+      const regularPromos=promos.filter(promo=>!promo.reward);
+      const fifthPromos=promos.filter(promo=>promo.reward);
+      regularPromoSettings.replaceChildren(...regularPromos.map(renderPromo));
+      fifthPromoSettings.replaceChildren(...fifthPromos.map(renderPromo));
+      regularPromoEmpty.hidden=regularPromos.length>0;
+      fifthPromoEmpty.hidden=fifthPromos.length>0;
+    }
+
+    function collectPromos(allowBlank=false){
+      const promos=[],codes=new Set();
+      for(const row of [...regularPromoSettings.children,...fifthPromoSettings.children]){
+        const normalizedCode=row.querySelector('[data-promo-code]').value.trim().toUpperCase();
+        const discount=Number(row.querySelector('[data-promo-amount="discount"]:checked').value);
+        const reward=Number(row.querySelector('[data-promo-amount="reward"]:checked').value);
+        const enabled=row.querySelector('[data-promo-enabled]').checked;
+        if(!normalizedCode&&allowBlank){
+          promos.push({code:'',discount,reward,enabled});
+          continue;
+        }
+        if(!/^[A-Z0-9_-]{3,32}$/u.test(normalizedCode)){
+          throw new Error('Fiecare cod promoțional trebuie să conțină 3–32 litere, cifre, cratime sau liniuțe de subliniere.');
+        }
+        if(codes.has(normalizedCode))throw new Error('Codurile promoționale trebuie să fie unice.');
+        codes.add(normalizedCode);
+        if(!discount&&!reward)throw new Error('Alege o reducere sau un bonus pentru fiecare cod promoțional.');
+        if(discount&&reward)throw new Error('Pentru fiecare cod, alege fie reducerea la fiecare comandă, fie bonusul la a cincea livrare.');
+        promos.push({
+          code:normalizedCode,
+          discount,
+          reward,
+          enabled,
+        });
+      }
+      return promos;
     }
 
     async function loadSettings(){
@@ -515,7 +567,7 @@
     }
 
     function collectSettingsForm(){
-      const current={deliveryFees:{},stores:{},promos:[],announcement:announcementInput.value};
+      const current={deliveryFees:{},stores:{},promos:collectPromos(),announcement:announcementInput.value};
       for(const row of deliveryFees.children){
         const locality=row.children[0].value.trim();
         if(!locality||!row.children[1].value.trim()||Object.hasOwn(current.deliveryFees,locality)){
@@ -529,23 +581,6 @@
           opening:row.querySelector('[data-store-opening]').value,
           closing:row.querySelector('[data-store-closing]').value,
         };
-      }
-      for(const row of promoSettings.children){
-        const normalizedCode=row.querySelector('[data-promo-code]').value.trim().toUpperCase();
-        if(!normalizedCode)continue;
-        if(!/^[A-Z0-9_-]{3,32}$/u.test(normalizedCode)){
-          throw new Error('Codurile promoționale trebuie să conțină 3–32 litere, cifre, cratime sau liniuțe de subliniere.');
-        }
-        const discount=Number(row.querySelector('[data-promo-amount="discount"]:checked').value);
-        const reward=Number(row.querySelector('[data-promo-amount="reward"]:checked').value);
-        if(!discount&&!reward)throw new Error('Alege o reducere sau un bonus pentru fiecare cod promoțional.');
-        if(discount&&reward)throw new Error('Pentru fiecare cod, alege fie reducerea la fiecare comandă, fie bonusul la fiecare a cincea comandă.');
-        current.promos.push({
-          code:normalizedCode,
-          discount,
-          reward,
-          enabled:row.querySelector('[data-promo-enabled]').checked,
-        });
       }
       return current;
     }
@@ -602,21 +637,50 @@
       }
     });
 
-    document.getElementById('add-promo').addEventListener('click',()=>{
-      let current;
+    function addPromo(reward){
+      const count=regularPromoSettings.children.length+fifthPromoSettings.children.length;
+      if(count>=50){
+        promoMessage.textContent='Poți configura cel mult 50 de coduri promoționale.';
+        return;
+      }
+      const promo={code:'',enabled:true,discount:reward?0:5,reward:reward?10:0};
+      const row=renderPromoSettingsForAdd(promo);
+      const target=reward?fifthPromoSettings:regularPromoSettings;
+      target.append(row);
+      (reward?fifthPromoEmpty:regularPromoEmpty).hidden=true;
+      row.querySelector('[data-promo-code]').focus();
+      promoMessage.textContent='';
+    }
+
+    function renderPromoSettingsForAdd(promo){
+      const allPromos=collectPromos(true);
+      allPromos.push(promo);
+      renderPromoSettings(allPromos);
+      return (promo.reward?fifthPromoSettings:regularPromoSettings).lastElementChild;
+    }
+
+    document.getElementById('add-regular-promo').addEventListener('click',()=>addPromo(0));
+    document.getElementById('add-fifth-promo').addEventListener('click',()=>addPromo(10));
+
+    document.getElementById('save-promos').addEventListener('click',async()=>{
+      const saveButton=document.getElementById('save-promos');
+      saveButton.disabled=true;
+      promoMessage.textContent='Se salvează promoțiile…';
       try{
-        current=collectSettingsForm();
+        const promos=collectPromos();
+        const currentSettings=await request('admin/settings');
+        const saved=await request('admin/settings',{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...currentSettings,promos}),
+        });
+        renderPromoSettings(saved.promos);
+        promoMessage.textContent='Promoțiile au fost salvate.';
       }catch(error){
-        settingsMessage.textContent=error.message;
-        return;
+        promoMessage.textContent=error.message;
+      }finally{
+        saveButton.disabled=false;
       }
-      if(current.promos.length>=50){
-        settingsMessage.textContent='Poți configura cel mult 50 de coduri promoționale.';
-        return;
-      }
-      current.promos.push({code:'',enabled:true,discount:5,reward:0});
-      renderSettings(current);
-      promoSettings.lastElementChild?.querySelector('input[type=text]').focus();
     });
 
     document.getElementById('save-settings').addEventListener('click',async()=>{
