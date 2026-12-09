@@ -2004,7 +2004,7 @@
       const deliveryFieldsEmpty=['locality','name','phone','street'].every(name=>!form.elements.namedItem(name).value.trim());
       if(!event.isComposing&&deliveryFieldsEmpty&&detailsInput.value.trim().toLowerCase()==='admin'){
         detailsInput.value='';
-        window.location.href='./admin.html';
+        window.location.href='./admin.html?v=promo-lists-20261209';
       }
     });
     function setReviewStatus(message,isRed=false){
