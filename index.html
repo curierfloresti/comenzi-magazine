@@ -423,7 +423,7 @@
       'Cod promoțional':'Промокод',
       'Aplică':'Применить',
       'Aplică codul promoțional':'Применить промокод',
-      'Introdu mai întâi numărul de telefon pentru a aplica acest cod.':'Сначала введите номер телефона, чтобы применить промокод.',
+      'Introdu numărul de telefon pentru a aplica codul promoțional.':'Введите номер телефона, чтобы применить промокод.',
       'Se verifică codul promoțional…':'Проверяем промокод…',
       'Nu s-a putut contacta serverul pentru verificarea codului. Încearcă din nou.':'Не удалось связаться с сервером для проверки промокода. Попробуйте ещё раз.',
       'Alege localitatea pentru a vedea reducerea în costul livrării.':'Выберите населённый пункт, чтобы увидеть скидку в стоимости доставки.',
@@ -1670,7 +1670,7 @@
       clearAppliedPromo();
       if(!promoCodeInput.value.trim())return;
       if(!form.elements.namedItem('phone').value.trim()){
-        setPromoMessage(translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.'));
+        setPromoMessage(translateText('Introdu numărul de telefon pentru a aplica codul promoțional.'),'error');
         return;
       }
       promoValidationTimer=setTimeout(()=>applyPromoButton.click(),500);
@@ -1687,7 +1687,7 @@
         return;
       }
       if(!phone){
-        setPromoMessage(translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.'));
+        setPromoMessage(translateText('Introdu numărul de telefon pentru a aplica codul promoțional.'),'error');
         return;
       }
       const validationSequence=++promoValidationSequence;
