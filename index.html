@@ -151,6 +151,9 @@
     .promo-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
     .promo-entry .submit { width:auto; margin:0; padding:13px 15px; font-size:14px; white-space:nowrap; }
     .promo-field .hint { margin-top:0; }
+    #promo-message { font-weight:700; }
+    #promo-message[data-state="error"] { color:#8d2b1d; }
+    #promo-message[data-state="success"] { color:#185b38; }
     input[type="text"],input[type="tel"],select,textarea { width:100%; border:1px solid rgba(188,205,195,.8); border-radius:13px; background:rgba(255,255,255,.72); color:var(--ink); padding:13px 14px; font:400 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; outline:none; }.wide { grid-column:1/-1; }
     .delivery-price { grid-column:1/-1; border:1px solid rgba(255,255,255,.82); border-radius:14px; background:rgba(219,239,226,.72); color:#185b38; padding:13px 15px; font-weight:800; }
     .review-form { display:grid; gap:14px; margin-top:18px; }
@@ -421,6 +424,8 @@
       'Aplică':'Применить',
       'Aplică codul promoțional':'Применить промокод',
       'Introdu mai întâi numărul de telefon pentru a aplica acest cod.':'Сначала введите номер телефона, чтобы применить промокод.',
+      'Se verifică codul promoțional…':'Проверяем промокод…',
+      'Nu s-a putut contacta serverul pentru verificarea codului. Încearcă din nou.':'Не удалось связаться с сервером для проверки промокода. Попробуйте ещё раз.',
       'Alege localitatea pentru a vedea reducerea în costul livrării.':'Выберите населённый пункт, чтобы увидеть скидку в стоимости доставки.',
       'Completează numărul de telefon și codul se verifică automat. Reducerea se scade din livrare după selectarea localității.':'Введите номер телефона, и промокод проверится автоматически. Скидка вычитается из доставки после выбора населённого пункта.',
       'Nu s-a putut verifica codul promoțional.':'Не удалось проверить промокод.',
@@ -1637,7 +1642,7 @@
     localitySelect.addEventListener('change',()=>{
       updateStoreCards();
       updateDeliveryPrice();
-      if(activePromo)promoMessage.textContent=promoApplicationMessage(activePromo);
+      if(activePromo)setPromoMessage(promoApplicationMessage(activePromo),'success');
     });
     function promoApplicationMessage(promo){
       let text=promo.discount===0
@@ -1648,18 +1653,24 @@
       if(!localitySelect.value)text+=` ${translateText('Alege localitatea pentru a vedea reducerea în costul livrării.')}`;
       return text;
     }
+    function setPromoMessage(text,state='info'){
+      promoMessage.textContent=text;
+      if(text)promoMessage.dataset.state=state;
+      else delete promoMessage.dataset.state;
+      promoMessage.setAttribute('aria-live',state==='error'?'assertive':'polite');
+    }
     function clearAppliedPromo(){
       promoValidationSequence+=1;
       clearTimeout(promoValidationTimer);
       activePromo=null;
-      promoMessage.textContent='';
+      setPromoMessage('');
       updateDeliveryPrice();
     }
     function schedulePromoValidation(){
       clearAppliedPromo();
       if(!promoCodeInput.value.trim())return;
       if(!form.elements.namedItem('phone').value.trim()){
-        promoMessage.textContent=translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.');
+        setPromoMessage(translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.'));
         return;
       }
       promoValidationTimer=setTimeout(()=>applyPromoButton.click(),500);
@@ -1670,17 +1681,18 @@
       clearTimeout(promoValidationTimer);
       const code=promoCodeInput.value.trim().toUpperCase();
       const phone=form.elements.namedItem('phone').value.trim();
-      promoMessage.textContent='';
+      setPromoMessage('');
       if(!code){
         clearAppliedPromo();
         return;
       }
       if(!phone){
-        promoMessage.textContent=translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.');
+        setPromoMessage(translateText('Introdu mai întâi numărul de telefon pentru a aplica acest cod.'));
         return;
       }
       const validationSequence=++promoValidationSequence;
       applyPromoButton.disabled=true;
+      setPromoMessage(translateText('Se verifică codul promoțional…'),'checking');
       try{
         const response=await fetch(new URL('promo/validate',ORDER_API_URL),{
           method:'POST',
@@ -1694,7 +1706,7 @@
         if(validationSequence!==promoValidationSequence)return;
         activePromo={code:result.code,discount:result.discount,loyaltyMessage:result.loyaltyMessage||''};
         promoCodeInput.value=result.code;
-        promoMessage.textContent=promoApplicationMessage(activePromo);
+        setPromoMessage(promoApplicationMessage(activePromo),'success');
         updateDeliveryPrice();
         if(!localitySelect.value){
           const localityControl=localityPickerTrigger||localitySelect;
@@ -1706,7 +1718,10 @@
       }catch(error){
         if(validationSequence!==promoValidationSequence)return;
         activePromo=null;
-        promoMessage.textContent=translateText(error.message);
+        const errorMessage=error instanceof TypeError
+          ?translateText('Nu s-a putut contacta serverul pentru verificarea codului. Încearcă din nou.')
+          :translateText(error.message||'Nu s-a putut verifica codul promoțional.');
+        setPromoMessage(errorMessage,'error');
         updateDeliveryPrice();
       }finally{
         applyPromoButton.disabled=false;
