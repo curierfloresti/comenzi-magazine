@@ -146,7 +146,7 @@
     .amore-quantity button:disabled { opacity:.48; cursor:default; }
     .amore-selection-total { position:sticky; bottom:0; margin-top:12px; padding:12px; border-radius:12px; background:rgba(229,241,232,.72); backdrop-filter:blur(14px) saturate(160%); -webkit-backdrop-filter:blur(14px) saturate(160%); box-shadow:0 4px 16px rgba(24,50,36,.12); color:#185b38; font-weight:800; text-align:center; text-shadow:0 1px 2px rgba(255,255,255,.8); }
     .hint { margin:12px 2px 0; color:var(--muted); font-size:13px; line-height:1.5; }.summary { display:grid; gap:8px; margin-top:15px; }.summary:empty { display:none; }.summary-item { border:1px solid rgba(255,255,255,.8); border-radius:14px; background:rgba(255,255,255,.48); padding:12px 14px; }.summary-item strong { display:block; margin-bottom:4px; }.summary-item p { margin:0; color:#405047; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.45; }.remove-products { border:1px solid #c9aaa4; border-radius:12px; background:#fff; color:#8d2b1d; padding:10px 14px; font:inherit; font-size:13px; font-weight:750; cursor:pointer; }.summary-item .remove-products { margin-top:10px; }
-    .fields { display:grid; grid-template-columns:1fr 1fr; gap:13px; }label.field { display:grid; gap:7px; color:#35443b; font-size:14px; font-weight:750; }
+    .fields { display:grid; grid-template-columns:1fr 1fr; gap:13px; }label.field { display:grid; gap:7px; color:#35443b; font-size:14px; font-weight:750; }.phone-hint { color:var(--muted); font-size:12px; font-weight:500; line-height:1.4; }
     .promo-field { grid-column:1/-1; display:grid; gap:8px; }
     .promo-entry { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:8px; }
     .promo-entry .submit { width:auto; margin:0; padding:13px 15px; font-size:14px; white-space:nowrap; }
@@ -320,7 +320,7 @@
         <h2 class="step-title"><span class="step">2</span> Date pentru livrare</h2>
         <div class="fields">
           <label class="field">Satul sau orașul<select id="locality" name="locality" required><option value="" data-fee="">Alege localitatea</option><option value="Florești" data-fee="45">Florești — 45 lei</option><option value="Spital" data-fee="50">Spital — 50 lei</option><option value="Vărvăreuca" data-fee="50">Vărvăreuca — 50 lei</option><option value="Bobulești" data-fee="70">Bobulești — 70 lei</option><option value="Alexeevca" data-fee="80">Alexeevca — 80 lei</option><option value="Gura Camencii" data-fee="80">Gura Camencii — 80 lei</option><option value="Pensiunea La Iepuraș" data-fee="80">Pensiunea La Iepuraș — 80 lei</option><option value="Mărculești" data-fee="90">Mărculești — 90 lei</option><option value="Lunga" data-fee="100">Lunga — 100 lei</option><option value="Gura Căinarului" data-fee="110">Gura Căinarului — 110 lei</option><option value="Gvozdova" data-fee="85">Gvozdova — 85 lei</option><option value="Cenușa" data-fee="120">Cenușa — 120 lei</option><option value="Roșietici" data-fee="120">Roșietici — 120 lei</option><option value="Ghindești" data-fee="130">Ghindești — 130 lei</option><option value="Prajila" data-fee="130">Prajila — 130 lei</option><option value="Răduleni Vechi" data-fee="130">Răduleni Vechi — 130 lei</option><option value="Rogojeni" data-fee="130">Rogojeni — 130 lei</option><option value="Sevirova" data-fee="140">Sevirova — 140 lei</option><option value="Cașunca" data-fee="160">Cașunca — 160 lei</option><option value="Vadeni" data-fee="150">Vadeni — 150 lei</option><option value="Putinești" data-fee="170">Putinești — 170 lei</option><option value="Ciripcău" data-fee="180">Ciripcău — 180 lei</option><option value="Trifănești" data-fee="180">Trifănești — 180 lei</option><option value="Ciutulești" data-fee="190">Ciutulești — 190 lei</option><option value="Nicolaevca" data-fee="200">Nicolaevca — 200 lei</option><option value="Izvoare" data-fee="220">Izvoare — 220 lei</option><option value="Domulgeni" data-fee="240">Domulgeni — 240 lei</option><option value="Temeleuți" data-fee="320">Temeleuți — 320 lei</option><option value="Ștefănești" data-fee="340">Ștefănești — 340 lei</option></select></label>
-          <label class="field">Număr de telefon<input type="tel" name="phone" autocomplete="tel" maxlength="40" required></label>
+          <label class="field">Număr de telefon<input type="tel" name="phone" autocomplete="tel" maxlength="40" placeholder="+373 69 123 456" aria-describedby="phone-format-hint" required><small id="phone-format-hint" class="phone-hint">Format: +373 urmat de 8 cifre.</small></label>
           <div class="promo-field">
             <div class="promo-entry">
               <label class="field">Cod promoțional (opțional)<input id="promo-code" name="promoCode" type="text" maxlength="32" autocomplete="off" autocapitalize="characters" placeholder="Introdu codul dacă ai unul"></label>
@@ -439,6 +439,8 @@
       'Codul promoțional nu există sau nu mai este activ.':'Промокод не существует или больше не действует.',
       'Acest cod promo nu este corect sau nu este valabil.':'Этот промокод неверный или недействительный.',
       'Introdu un număr de telefon valid pentru codul promoțional.':'Введите действительный номер телефона для промокода.',
+      'Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.':'Номер телефона должен быть в формате +373 и содержать 8 цифр после кода.',
+      'Format: +373 urmat de 8 cifre.':'Формат: +373 и 8 цифр после кода.',
       'Serviciul de promoții nu este disponibil.':'Сервис промокодов недоступен.',
       'Serviciul de promoții nu este configurat.':'Сервис промокодов не настроен.',
       'Nu am putut verifica codul promoțional.':'Не удалось проверить промокод.',
@@ -1434,7 +1436,7 @@
     });
     const samuraiSizes=new Map(),bravoSelections=new Map();
     const form=document.getElementById('order-form'),notice=document.getElementById('notice'),submitButton=document.getElementById('submit-button'),reviewForm=document.getElementById('review-form'),reviewDialog=document.getElementById('review-dialog'),reviewOpenButton=document.getElementById('review-open'),reviewCloseButton=document.getElementById('review-close'),reviewSubmitButton=document.getElementById('review-submit'),reviewStatus=document.getElementById('review-status'),reviewsList=document.getElementById('reviews-list'),reviewsScrollHint=document.getElementById('reviews-scroll-hint'),dialog=document.getElementById('product-dialog'),itemsInput=document.getElementById('store-items'),storeInput=document.getElementById('store-input'),dialogHelp=document.getElementById('dialog-help'),amoreCatalog=document.getElementById('amore-catalog'),amoreCategories=document.getElementById('amore-categories'),amoreProducts=document.getElementById('amore-products'),amoreCategoryTitle=document.getElementById('amore-category-title'),amoreProductCount=document.getElementById('amore-product-count'),amoreSelectionTotal=document.getElementById('amore-selection-total'),summary=document.getElementById('order-summary'),localitySelect=document.getElementById('locality'),deliveryPrice=document.getElementById('delivery-price'),orderByStore=new Map(),catalogQuantities=new Map();let activeStore='',activeAmoreCategory='Toate produsele',amoreDraft=new Map(),ordersOpen=true,ordersClosedMessage='Comenzile sunt închise momentan.',activePromo=null,STORE_HOURS={Bravo:{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},Davidan:{openingMinute:9*60,closingMinute:17*60,label:'09:00–17:00'},Farmacie:{openingMinute:9*60,closingMinute:19*60+30,label:'09:00–19:30'},Panda:{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'},'Amore Sushi':{openingMinute:11*60,closingMinute:22*60,label:'11:00–22:00'},'Casa perfectă și curată':{openingMinute:9*60,closingMinute:19*60,label:'09:00–19:00'},'Magazin de flori':{openingMinute:9*60,closingMinute:20*60,label:'09:00–20:00'},'Șampanie și băuturi alcoolice':{openingMinute:9*60,closingMinute:22*60,label:'09:00–22:00'}},STORE_ENABLED={},storeTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Chisinau',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-    const promoCodeInput=document.getElementById('promo-code'),promoMessage=document.getElementById('promo-message'),applyPromoButton=document.getElementById('apply-promo');
+    const promoCodeInput=document.getElementById('promo-code'),promoMessage=document.getElementById('promo-message'),applyPromoButton=document.getElementById('apply-promo'),phoneInput=form.elements.namedItem('phone');
     let promoValidationSequence=0;
     const reviewOrderSelect=document.getElementById('review-order-select');
     reviewOrderTokens=loadReviewOrderTokens();
@@ -1663,6 +1665,12 @@
       else delete promoMessage.dataset.state;
       promoMessage.setAttribute('aria-live',state==='error'?'assertive':'polite');
     }
+    function phoneFormatError(value){
+      const normalized=value.replace(/[\s()-]/gu,'');
+      return !value.trim()||/^\+373\d{8}$/u.test(normalized)
+        ?''
+        :translateText('Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+    }
     function clearAppliedPromo(){
       promoValidationSequence+=1;
       activePromo=null;
@@ -1670,19 +1678,25 @@
       updateDeliveryPrice();
     }
     function handlePromoInput(){
+      phoneInput.setCustomValidity('');
       clearAppliedPromo();
       if(!promoCodeInput.value.trim())return;
-      if(!form.elements.namedItem('phone').value.trim()){
+      if(!phoneInput.value.trim()){
         setPromoMessage(translateText('Introdu numărul de telefon pentru a aplica codul promoțional.'),'error');
+        return;
+      }
+      const phoneError=phoneFormatError(phoneInput.value);
+      if(phoneError){
+        setPromoMessage(phoneError,'error');
         return;
       }
       setPromoMessage(translateText('Apasă „Aplică” pentru validarea codului promoțional.'));
     }
     promoCodeInput.addEventListener('input',handlePromoInput);
-    form.elements.namedItem('phone').addEventListener('input',handlePromoInput);
+    phoneInput.addEventListener('input',handlePromoInput);
     applyPromoButton.addEventListener('click',async()=>{
       const code=promoCodeInput.value.trim().toUpperCase();
-      const phone=form.elements.namedItem('phone').value.trim();
+      const phone=phoneInput.value.trim();
       setPromoMessage('');
       if(!code){
         clearAppliedPromo();
@@ -1690,6 +1704,13 @@
       }
       if(!phone){
         setPromoMessage(translateText('Introdu numărul de telefon pentru a aplica codul promoțional.'),'error');
+        return;
+      }
+      const phoneError=phoneFormatError(phone);
+      if(phoneError){
+        phoneInput.setCustomValidity(phoneError);
+        phoneInput.reportValidity();
+        setPromoMessage(phoneError,'error');
         return;
       }
       const validationSequence=++promoValidationSequence;
@@ -1865,6 +1886,7 @@
       successNoticeTimeout=undefined;
       if(!ordersOpen){notice.className='notice error';setNoticeText(ordersClosedMessage);notice.style.display='block';submitButton.disabled=true;return;}
       if(orderByStore.size===0){notice.className='notice error';setNoticeText('Alege cel puțin un magazin și salvează produsele dorite.');notice.style.display='block';document.getElementById('stores').scrollIntoView({behavior:'smooth',block:'center'});return;}
+      phoneInput.setCustomValidity(phoneFormatError(phoneInput.value));
       if(!form.reportValidity())return;
       const option=localitySelect.selectedOptions[0],baseFee=Number(option.dataset.fee);
       if(!Number.isFinite(baseFee))return;

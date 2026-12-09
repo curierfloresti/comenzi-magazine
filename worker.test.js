@@ -187,7 +187,7 @@ test('admin can save valid site settings, but public users cannot edit them', as
     method: 'POST',
     body: {
       name: 'Ana',
-      phone: '060123456',
+      phone: '+37360123456',
       locality: 'Florești',
       street: 'Strada 1',
       details: '',
@@ -201,7 +201,7 @@ test('admin can save valid site settings, but public users cannot edit them', as
     method: 'POST',
     body: {
       name: 'Ana',
-      phone: '060123456',
+      phone: '+37360123456',
       locality: 'Localitate de test',
       street: 'Strada 1',
       details: '',
@@ -262,7 +262,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
 
   const validation = await worker.fetch(makeRequest('/promo/validate', {
     method: 'POST',
-    body: { code: 'ship10', phone: '060123456' },
+    body: { code: 'ship10', phone: '+37360123456' },
   }), env);
   assert.deepEqual(await readJson(validation), {
     ok: true,
@@ -280,7 +280,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   });
   const baseOrder = {
     name: 'Ana',
-    phone: '(060) 123-456',
+    phone: '+373 (60) 123-456',
     locality: 'Florești',
     street: 'Strada 1',
     details: '',
@@ -296,7 +296,7 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   env.ORDERS_ADMIN_PASSWORD = 'rotated-admin-password';
   const fifthResponse = await worker.fetch(makeRequest('/', {
     method: 'POST',
-    body: { ...baseOrder, phone: '060 123 456' },
+    body: { ...baseOrder, phone: '+373 60 123 456' },
   }), env);
   assert.equal(fifthResponse.status, 200);
   const fifthOrder = await readJson(fifthResponse);
@@ -304,8 +304,8 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   assert.equal(fifthOrder.loyaltyBonus, 20);
   assert.match(telegramMessages.at(-1), /Reducere la livrare: −25 lei/u);
   assert.equal([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:SHIP10:')).length, 5);
-  assert.ok([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:')).every(key => !key.includes('060123456')));
-  const cappedOrder = { ...baseOrder, phone: '060987654', promoCode: 'CAP30', deliveryFee: 20 };
+  assert.ok([...env.ORDERS_STATUS.values.keys()].filter(key => key.startsWith('promo-use:')).every(key => !key.includes('37360123456')));
+  const cappedOrder = { ...baseOrder, phone: '+37360987654', promoCode: 'CAP30', deliveryFee: 20 };
   for (let index = 0; index < 4; index += 1) {
     const response = await worker.fetch(makeRequest('/', { method: 'POST', body: cappedOrder }), env);
     assert.equal(response.status, 200);
@@ -316,6 +316,43 @@ test('promo discounts apply only to delivery and reward every fifth confirmed or
   assert.equal(cappedResult.deliveryDiscount, 50);
   assert.equal(cappedResult.loyaltyBonus, 20);
   assert.match(telegramMessages.at(-1), /include bonusul pentru a cincea comandă: 20 lei/u);
+});
+
+test('promo validation and orders require a +373 phone number with eight digits', async () => {
+  const env = createEnv();
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos = [{ code: 'SHIP10', enabled: true, discount: 10, reward: 0 }];
+  const saved = await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST',
+    password: PASSWORD,
+    body: settings,
+  }), env);
+  assert.equal(saved.status, 200);
+
+  const invalidPhones = ['060123456', '+3736012345', '+373601234567'];
+  for (const phone of invalidPhones) {
+    const promoResponse = await worker.fetch(makeRequest('/promo/validate', {
+      method: 'POST',
+      body: { code: 'SHIP10', phone },
+    }), env);
+    assert.equal(promoResponse.status, 400);
+    assert.equal((await readJson(promoResponse)).error, 'Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+
+    const orderResponse = await worker.fetch(makeRequest('/', {
+      method: 'POST',
+      body: {
+        name: 'Ana',
+        phone,
+        locality: 'Florești',
+        street: 'Strada 1',
+        details: '',
+        deliveryFee: 45,
+        orders: [{ store: 'Samurai Sushi', items: 'Sushi' }],
+      },
+    }), env);
+    assert.equal(orderResponse.status, 400);
+    assert.equal((await readJson(orderResponse)).error, 'Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+  }
 });
 
 test('promo codes can apply only to every order or only to every fifth order', async t => {
@@ -333,11 +370,11 @@ test('promo codes can apply only to every order or only to every fifth order', a
     ['FIFTH', 0, 'Bonusul pentru fiecare a cincea comandă se verifică la trimiterea comenzii.'],
     ['EVERY', 10, ''],
   ]) {
-    const response = await worker.fetch(makeRequest('/promo/validate', { method: 'POST', body: { code, phone: '060123456' } }), env);
+    const response = await worker.fetch(makeRequest('/promo/validate', { method: 'POST', body: { code, phone: '+37360123456' } }), env);
     assert.deepEqual(await readJson(response), { ok: true, code, discount, loyaltyMessage: message });
     for (let index = 1; index <= 6; index += 1) {
       const body = {
-        name: 'Ana', phone: '060123456', locality: 'Florești', street: 'Strada 1', details: '',
+        name: 'Ana', phone: '+37360123456', locality: 'Florești', street: 'Strada 1', details: '',
         deliveryFee: 50 - discount, promoCode: code,
         orders: [{ store: 'Samurai Sushi', items: 'Sushi — 100 lei' }],
       };
@@ -466,7 +503,7 @@ test('issues a separate review token for each order accepted by Telegram', async
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
   const body = {
     name: 'Ana',
-    phone: '060123456',
+    phone: '+37360123456',
     locality: 'Gvozdova',
     street: 'Strada 1',
     details: '',
@@ -498,7 +535,7 @@ test('accepts the new Pensiunea La Iepuraș and Spital delivery fees', async t =
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
   const baseOrder = {
     name: 'Ana',
-    phone: '060123456',
+    phone: '+37360123456',
     street: 'Strada 1',
     details: '',
     orders: [{ store: 'Samurai Sushi', items: 'Medicament' }],
@@ -522,7 +559,7 @@ test('removes review eligibility when Telegram rejects the order', async t => {
     method: 'POST',
     body: {
       name: 'Ana',
-      phone: '060123456',
+      phone: '+37360123456',
       locality: 'Florești',
       street: 'Strada 1',
       details: '',

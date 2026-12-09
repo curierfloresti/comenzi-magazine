@@ -97,9 +97,16 @@ async function getAdminSettings(env) {
   return validateAdminSettings(Object.hasOwn(saved, 'promos') ? saved : { ...saved, promos: [] });
 }
 
+function normalizeMoldovaPhone(phone) {
+  const normalized = typeof phone === 'string' ? phone.replace(/[\s()-]/gu, '') : '';
+  if (!/^\+373\d{8}$/u.test(normalized)) {
+    throw new Error('Numărul de telefon trebuie să fie în formatul +373 urmat de 8 cifre.');
+  }
+  return normalized;
+}
+
 async function getPromoCustomerHash(phone, env) {
-  const digits = phone.replace(/\D/gu, '');
-  if (digits.length < 7 || digits.length > 15) throw new Error('Introdu un număr de telefon valid pentru codul promoțional.');
+  const digits = normalizeMoldovaPhone(phone).replace(/\D/gu, '');
   const keyMaterial = env.PROMO_TRACKING_SECRET || env.TELEGRAM_BOT_TOKEN || env.ORDERS_ADMIN_PASSWORD;
   if (typeof keyMaterial !== 'string' || !keyMaterial) throw new Error('Serviciul de promoții nu este configurat.');
   const key = await crypto.subtle.importKey(
@@ -653,17 +660,6 @@ export default {
     } catch {
       return json({ ok: false, error: 'Nu am putut verifica starea comenzilor. Încearcă din nou.' }, 503, origin);
     }
-    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
-      return json({ ok: false, error: 'Serverul Telegram nu este configurat.' }, 503, origin);
-    }
-
-    let storePhoneNumbers;
-    try {
-      storePhoneNumbers = parseStorePhoneNumbers(env.STORE_PHONE_NUMBERS);
-    } catch {
-      return json({ ok: false, error: 'Configurarea numerelor magazinelor nu este validă.' }, 503, origin);
-    }
-
     let order;
     try {
       order = await request.json();
@@ -677,6 +673,21 @@ export default {
       if (typeof order[field] !== 'string' || (field !== 'details' && field !== 'promoCode' && !order[field].trim()) || order[field].length > max) {
         return json({ ok: false, error: 'Verifică datele formularului și încearcă din nou.' }, 400, origin);
       }
+    }
+    try {
+      order.phone = normalizeMoldovaPhone(order.phone);
+    } catch (error) {
+      return json({ ok: false, error: error.message }, 400, origin);
+    }
+    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) {
+      return json({ ok: false, error: 'Serverul Telegram nu este configurat.' }, 503, origin);
+    }
+
+    let storePhoneNumbers;
+    try {
+      storePhoneNumbers = parseStorePhoneNumbers(env.STORE_PHONE_NUMBERS);
+    } catch {
+      return json({ ok: false, error: 'Configurarea numerelor magazinelor nu este validă.' }, 503, origin);
     }
     if (typeof order.details !== 'string') {
       return json({ ok: false, error: 'Verifică datele formularului și încearcă din nou.' }, 400, origin);
