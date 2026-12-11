@@ -90,6 +90,22 @@
     .intro { max-width:660px; margin:0 0 26px; }
     .hero-image { width:100%; height:auto; object-fit:contain; display:block; border:1px solid rgba(255,255,255,.82); border-radius:26px; box-shadow:0 18px 45px rgba(39,70,52,.14); margin-bottom:18px; }
     .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    .scratch-test-entry { display:grid; gap:10px; margin:0 0 22px; padding:18px; border:1px solid rgba(183,54,49,.24); border-radius:20px; background:linear-gradient(135deg,rgba(255,247,237,.9),rgba(255,255,255,.7)); }
+    .scratch-test-entry[hidden],.scratch-stage[hidden],.scratch-result[hidden],.scratch-reveal[hidden] { display:none; }
+    .scratch-test-entry strong { color:#9c261e; font-size:18px; }
+    .scratch-test-entry p,.scratch-dialog p { margin:0; color:var(--muted); line-height:1.5; }
+    .scratch-test-entry button,.scratch-dialog button { border:0; border-radius:13px; padding:12px 16px; background:linear-gradient(180deg,#c83228,#9c1f1b); color:#fff; font:800 15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; cursor:pointer; }
+    .scratch-test-entry button { justify-self:start; }
+    .scratch-dialog { width:min(440px,calc(100% - 28px)); padding:20px; overflow-y:auto; }
+    .scratch-dialog[open] { display:grid; gap:14px; }
+    .scratch-dialog h2 { margin:0; color:#9c261e; }
+    .scratch-stage { position:relative; min-height:170px; overflow:hidden; border:1px solid rgba(156,38,30,.18); border-radius:17px; background:linear-gradient(145deg,#fff8eb,#ffe3d4); }
+    .scratch-result { min-height:170px; display:grid; align-content:center; justify-items:center; gap:8px; padding:20px; color:#70231d; text-align:center; font-weight:750; }
+    .scratch-result strong { color:#9c1f1b; font-size:20px; }
+    .scratch-result code { border:1px dashed #b27624; border-radius:8px; background:#fff8df; padding:8px 12px; color:#663c00; font-size:18px; letter-spacing:.06em; }
+    .scratch-cover { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+    .scratch-dialog .scratch-reveal { justify-self:start; background:#5a6c61; font-size:13px; }
+    .scratch-status { min-height:20px; font-size:14px; font-weight:700; }
     .eyebrow { color:var(--green); font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.13em; }
     h1 { margin:8px 0 10px; font-size:clamp(38px,7vw,60px); line-height:1.02; letter-spacing:-.065em; }
     .intro p { max-width:620px; margin:0; color:var(--muted); line-height:1.65; }
@@ -302,6 +318,23 @@
       <img class="hero-image" src="assets/curier-rapid-floresti-sarbatori.png" alt="Curier Rapid Florești: livrare din magazinele din Florești și satele din apropiere. Telefon 060304052, Telegram @AndrianG2.">
       <h1 class="visually-hidden">Curier Rapid Florești</h1>
     </section>
+    <section class="scratch-test-entry" id="scratch-test-entry" hidden>
+      <strong>Mod de test · Răzuiește și câștigă</strong>
+      <p>Previzualizare de test a jocului: o încercare pe zi în acest browser, cu 20% șanse. Codul demonstrativ nu este valabil la comandă.</p>
+      <button id="scratch-test-open" type="button">Deschide fereastra de test</button>
+    </section>
+    <dialog class="scratch-dialog" id="scratch-test-dialog" aria-labelledby="scratch-test-title">
+      <h2 id="scratch-test-title">Răzuiește și câștigă</h2>
+      <p>Ai o încercare pe zi în acest browser. Șansa de câștig este 20%.</p>
+      <button id="scratch-test-play" type="button">Încearcă azi</button>
+      <div class="scratch-stage" id="scratch-test-stage" hidden>
+        <div class="scratch-result" id="scratch-test-result" aria-live="polite"></div>
+        <canvas class="scratch-cover" id="scratch-test-cover" aria-label="Răzuiește stratul de deasupra pentru a vedea rezultatul"></canvas>
+      </div>
+      <p class="scratch-status" id="scratch-test-status" role="status" aria-live="polite"></p>
+      <button class="scratch-reveal" id="scratch-test-reveal" type="button" hidden>Dezvăluie rezultatul</button>
+      <button id="scratch-test-close" type="button">Închide</button>
+    </dialog>
     <form id="order-form" novalidate>
       <section class="panel glass" aria-labelledby="store-heading">
         <div id="notice" class="notice" role="status" aria-live="assertive"></div>
@@ -408,6 +441,22 @@
       'Imagine produs':'Изображение товара',
       'Înapoi la magazine':'Назад к магазинам',
       'Imagine:':'Изображение:',
+      'Mod de test · Răzuiește și câștigă':'Тестовый режим · Сотри и выиграй',
+      'Previzualizare de test a jocului: o încercare pe zi în acest browser, cu 20% șanse. Codul demonstrativ nu este valabil la comandă.':'Тестовый просмотр игры: одна попытка в день в этом браузере, шанс выигрыша — 20%. Демонстрационный промокод нельзя использовать для заказа.',
+      'Deschide fereastra de test':'Открыть тестовое окно',
+      'Răzuiește și câștigă':'Сотри и выиграй',
+      'Ai o încercare pe zi în acest browser. Șansa de câștig este 20%.':'У вас одна попытка в день в этом браузере. Шанс выигрыша — 20%.',
+      'Încearcă azi':'Попробовать сегодня',
+      'Răzuiește stratul de deasupra pentru a vedea rezultatul':'Сотрите верхний слой, чтобы увидеть результат',
+      'Răzuiește aici':'Сотрите здесь',
+      'Dezvăluie rezultatul':'Показать результат',
+      'Nu am putut salva încercarea. Verifică setările de stocare ale browserului.':'Не удалось сохранить попытку. Проверьте настройки хранилища браузера.',
+      'Nu am putut citi încercarea de astăzi.':'Не удалось проверить сегодняшнюю попытку.',
+      'Răzuiește cardul pentru a afla dacă ai câștigat.':'Сотрите слой, чтобы узнать, выиграли ли вы.',
+      'Ai câștigat reducerea demonstrativă la livrare!':'Вы выиграли демонстрационную скидку на доставку!',
+      'Cod demonstrativ, fără valoare reală:':'Демонстрационный код без реальной стоимости:',
+      'Astăzi nu ai câștigat. Mai încearcă mâine!':'Сегодня вы не выиграли. Попробуйте снова завтра!',
+      'Ai folosit încercarea de astăzi. Revino mâine.':'Вы использовали сегодняшнюю попытку. Возвращайтесь завтра.',
       'Alege magazinele și produsele':'Выберите магазины и товары',
       'Pizza':'Пицца',
       'Pizza și băuturi':'Пицца и напитки',
@@ -657,7 +706,7 @@
       'Trifănești':'Трифэнешть','Ciutulești':'Чутулешть','Nicolaevca':'Николаевка',
       'Izvoare':'Извоаре','Domulgeni':'Домулжень','Temeleuți':'Темелеуць','Ștefănești':'Штефэнешть'
     };
-    let currentLanguage='ro',reviewOrderTokens=[];
+    let currentLanguage='ro',reviewOrderTokens=[],refreshScratchTest=()=>{};
     try{currentLanguage=localStorage.getItem('comenzi-magazine-language')==='ru'?'ru':'ro';}catch(error){console.warn('Preferința de limbă nu poate fi citită:',error);}
     const originalTextNodes=new WeakMap(),staticTextNodes=[],staticAttributes=[];
     let localityPicker,localityPickerTrigger;
@@ -732,6 +781,7 @@
       if(reviewForm.dataset.submitting==='true')reviewSubmitButton.textContent=translateText('Se trimite recenzia…');
       reviewStatus.textContent=translateText(reviewStatus.dataset.sourceText||'Recenzia va apărea după ce o aprobă curierul.');
       updateReviewTrigger();
+      refreshScratchTest();
       if(dialog.open){
         document.getElementById('dialog-store-name').textContent=activeStore?translateStoreName(activeStore):translateText('Magazin');
         document.getElementById('store-items-label').textContent=translateText(activeStore==='Magazin de flori'?'Ce flori dorești?':activeStore==='Șampanie și băuturi alcoolice'?'Ce băutură dorești?':'Produsele dorite');
@@ -804,6 +854,171 @@
     const translateStoreName=store=>store==='Șampanie și băuturi alcoolice'?translateText(store):store;
     const languageButtons=document.querySelectorAll('[data-language]');
     languageButtons.forEach(button=>button.addEventListener('click',()=>setLanguage(button.dataset.language)));
+    const scratchTestEntry=document.getElementById('scratch-test-entry');
+    const scratchTestDialog=document.getElementById('scratch-test-dialog');
+    const scratchTestPlay=document.getElementById('scratch-test-play');
+    const scratchTestStage=document.getElementById('scratch-test-stage');
+    const scratchTestResult=document.getElementById('scratch-test-result');
+    const scratchTestCover=document.getElementById('scratch-test-cover');
+    const scratchTestStatus=document.getElementById('scratch-test-status');
+    const scratchTestReveal=document.getElementById('scratch-test-reveal');
+    const scratchTestStorageKey='comenzi-magazine-scratch-demo-v1';
+    const scratchTestEnabled=new URLSearchParams(location.search).get('test-scratch')==='1';
+    scratchTestEntry.hidden=!scratchTestEnabled;
+    function scratchTestDay(){
+      const parts=new Intl.DateTimeFormat('en-CA',{
+        timeZone:'Europe/Chisinau',year:'numeric',month:'2-digit',day:'2-digit',
+      }).formatToParts(new Date());
+      const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+      return `${values.year}-${values.month}-${values.day}`;
+    }
+    function readScratchTestState(){
+      try{
+        const saved=localStorage.getItem(scratchTestStorageKey);
+        if(!saved)return {state:null};
+        const state=JSON.parse(saved);
+        if(!state||typeof state!=='object'||typeof state.day!=='string'
+          ||typeof state.won!=='boolean'||typeof state.revealed!=='boolean'){
+          throw new Error('Datele încercării demonstrative nu sunt valide.');
+        }
+        return {state:state.day===scratchTestDay()?state:null};
+      }catch(error){
+        console.error('Nu s-a putut citi încercarea demonstrativă:',error);
+        return {error};
+      }
+    }
+    function saveScratchTestState(state){
+      try{
+        localStorage.setItem(scratchTestStorageKey,JSON.stringify(state));
+        return true;
+      }catch(error){
+        console.error('Nu s-a putut salva încercarea demonstrativă:',error);
+        scratchTestStatus.textContent=translateText('Nu am putut salva încercarea. Verifică setările de stocare ale browserului.');
+        return false;
+      }
+    }
+    function drawScratchTestCover(){
+      const bounds=scratchTestCover.getBoundingClientRect();
+      if(!bounds.width||!bounds.height)return;
+      const scale=window.devicePixelRatio||1;
+      scratchTestCover.width=Math.round(bounds.width*scale);
+      scratchTestCover.height=Math.round(bounds.height*scale);
+      const context=scratchTestCover.getContext('2d');
+      context.setTransform(scale,0,0,scale,0,0);
+      const gradient=context.createLinearGradient(0,0,bounds.width,bounds.height);
+      gradient.addColorStop(0,'#dedede');
+      gradient.addColorStop(.48,'#a8aaa9');
+      gradient.addColorStop(1,'#d7d8d7');
+      context.fillStyle=gradient;
+      context.fillRect(0,0,bounds.width,bounds.height);
+      context.fillStyle='#414745';
+      context.font='700 18px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+      context.textAlign='center';
+      context.textBaseline='middle';
+      context.fillText(translateText('Răzuiește aici'),bounds.width/2,bounds.height/2);
+      scratchTestCover.dataset.day=scratchTestDay();
+    }
+    function setScratchTestResult(state){
+      scratchTestResult.replaceChildren();
+      const heading=document.createElement('strong');
+      heading.textContent=translateText(state.won
+        ?'Ai câștigat reducerea demonstrativă la livrare!'
+        :'Astăzi nu ai câștigat. Mai încearcă mâine!');
+      scratchTestResult.append(heading);
+      if(state.won){
+        const label=document.createElement('span');
+        label.textContent=translateText('Cod demonstrativ, fără valoare reală:');
+        const code=document.createElement('code');
+        code.textContent='DEMO-LIVRARE';
+        scratchTestResult.append(label,code);
+      }
+    }
+    function renderScratchTestState(){
+      if(!scratchTestEnabled)return;
+      const {state,error}=readScratchTestState();
+      scratchTestPlay.hidden=Boolean(state);
+      scratchTestStage.hidden=!state;
+      scratchTestReveal.hidden=!state||state.revealed;
+      if(error){
+        scratchTestPlay.disabled=true;
+        scratchTestStatus.textContent=translateText('Nu am putut citi încercarea de astăzi.');
+        return;
+      }
+      scratchTestPlay.disabled=false;
+      if(!state){
+        scratchTestStatus.textContent='';
+        scratchTestCover.dataset.day='';
+        return;
+      }
+      setScratchTestResult(state);
+      scratchTestCover.hidden=state.revealed;
+      if(!state.revealed&&scratchTestCover.dataset.day!==state.day)drawScratchTestCover();
+      scratchTestStatus.textContent=translateText(state.revealed
+        ?'Ai folosit încercarea de astăzi. Revino mâine.'
+        :'Răzuiește cardul pentru a afla dacă ai câștigat.');
+    }
+    function revealScratchTestResult(){
+      const {state,error}=readScratchTestState();
+      if(error||!state||state.revealed)return;
+      state.revealed=true;
+      if(saveScratchTestState(state))renderScratchTestState();
+    }
+    function scratchTestCoverage(){
+      const pixels=scratchTestCover.getContext('2d')
+        .getImageData(0,0,scratchTestCover.width,scratchTestCover.height).data;
+      let total=0,covered=0;
+      for(let index=3;index<pixels.length;index+=16){
+        total++;
+        if(pixels[index]>24)covered++;
+      }
+      return total?1-covered/total:0;
+    }
+    let scratchTestPointerDown=false;
+    scratchTestCover.addEventListener('pointerdown',event=>{
+      if(scratchTestCover.hidden)return;
+      scratchTestPointerDown=true;
+      scratchTestCover.setPointerCapture(event.pointerId);
+      const bounds=scratchTestCover.getBoundingClientRect();
+      const context=scratchTestCover.getContext('2d');
+      context.globalCompositeOperation='destination-out';
+      context.lineCap='round';
+      context.lineJoin='round';
+      context.lineWidth=38;
+      context.beginPath();
+      context.moveTo(event.clientX-bounds.left,event.clientY-bounds.top);
+      context.lineTo(event.clientX-bounds.left,event.clientY-bounds.top);
+      context.stroke();
+    });
+    scratchTestCover.addEventListener('pointermove',event=>{
+      if(!scratchTestPointerDown)return;
+      const bounds=scratchTestCover.getBoundingClientRect();
+      const context=scratchTestCover.getContext('2d');
+      context.lineTo(event.clientX-bounds.left,event.clientY-bounds.top);
+      context.stroke();
+    });
+    scratchTestCover.addEventListener('pointerup',()=>{
+      scratchTestPointerDown=false;
+      if(scratchTestCoverage()>=.38)revealScratchTestResult();
+    });
+    scratchTestCover.addEventListener('pointercancel',()=>{scratchTestPointerDown=false;});
+    document.getElementById('scratch-test-open').addEventListener('click',()=>{
+      renderScratchTestState();
+      scratchTestDialog.showModal();
+    });
+    document.getElementById('scratch-test-close').addEventListener('click',()=>scratchTestDialog.close());
+    scratchTestPlay.addEventListener('click',()=>{
+      const {state,error}=readScratchTestState();
+      if(error){renderScratchTestState();return;}
+      if(state){renderScratchTestState();return;}
+      const outcome=new Uint32Array(1);
+      crypto.getRandomValues(outcome);
+      const nextState={day:scratchTestDay(),won:outcome[0]/0x100000000<.2,revealed:false};
+      if(saveScratchTestState(nextState))renderScratchTestState();
+    });
+    scratchTestReveal.addEventListener('click',revealScratchTestResult);
+    scratchTestDialog.addEventListener('close',()=>{scratchTestCover.dataset.day='';});
+    refreshScratchTest=renderScratchTestState;
+    renderScratchTestState();
     const pullRefreshIndicator=document.getElementById('pull-refresh'),pullRefreshLabel=document.getElementById('pull-refresh-label'),pullRefreshThreshold=78;
     let pullRefreshStart=null,pullRefreshDistance=0,pullRefreshInProgress=false;
     function resetPullRefresh(){
