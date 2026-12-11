@@ -48,6 +48,8 @@ Catalogul Samurai Sushi include Uramaki, Tempura, Gunkan, Hossomaki, Nigiri, Pok
 
 Evenimentul „Răzuiește și câștigă” afișează bannerul sezonier până la 30 decembrie 2026 inclusiv, după ora Europei/Chișinăului; de la 31 decembrie bannerul dispare automat și revine imaginea obișnuită. Un browser poate juca o dată pe zi. Rezultatul este stabilit de Worker cu șanse egale, iar premiul este ales dintre codurile promoționale active care oferă o reducere imediată la livrare. La câștig, pagina afișează artificii și suma reducerii, apoi completează și validează automat codul în formular; dacă numărul de telefon nu este completat, reducerea se activează automat după introducerea lui. Butonul „Continuă comanda” închide dialogul și duce clientul la următorul câmp necesar din formular. Pentru afișarea bannerului și acordarea premiilor, publică `worker.js` în Cloudflare și rulează migrarea `migrations/0005_scratch_attempts.sql` în baza D1 `PROMO_DB`. Păstrează configurat un secret stabil `PROMO_TRACKING_SECRET`; identificatorul browserului este pseudonimizat înainte de salvare. Ștergerea datelor site-ului din browser poate crea un identificator nou.
 
+Cât timp dialogul de răzuire este deschis, pagina din fundal nu poate fi derulată; derularea revine după închiderea lui.
+
 ## Publicare GitHub Pages
 
 În repository mergi la **Settings → Pages**, alege **Deploy from a branch**, ramura `main` și folderul `/ (root)`. Site-ul este la `https://curierfloresti.github.io/comenzi-magazine/` după publicare.
