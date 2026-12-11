@@ -7,6 +7,8 @@ const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
 const PROMO_ENTRY_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const SCRATCH_EVENT_START_DATE = '2026-12-11';
+const SCRATCH_EVENT_END_DATE = '2026-12-30';
 const PROMO_PHONE_LOCKED_MESSAGE = 'Acest număr de telefon are deja un cod promoțional activ. Poți folosi alt cod după expirarea perioadei de 30 de zile.';
 const REVIEW_ORDER_TOKEN_PATTERN = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/iu;
 const MAX_REVIEW_NAME_LENGTH = 60;
@@ -390,6 +392,34 @@ function getChisinauDate(date) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+export function isScratchEventActive(date) {
+  return date >= SCRATCH_EVENT_START_DATE && date <= SCRATCH_EVENT_END_DATE;
+}
+
+export function doesScratchWin(value) {
+  return value < 0x80000000;
+}
+
+async function getScratchBrowserHash(browserId, env) {
+  const keyMaterial = env.PROMO_TRACKING_SECRET || env.ORDERS_ADMIN_PASSWORD;
+  if (typeof keyMaterial !== 'string' || !keyMaterial) {
+    throw new Error('Serviciul de promoții nu este configurat.');
+  }
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(keyMaterial),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(browserId),
+  ));
+  return Array.from(signature, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function getSiteVisitPeriods(now) {
   const today = getChisinauDate(now);
   const [year, month, day] = today.split('-').map(Number);
@@ -488,6 +518,65 @@ export default {
           Vary: 'Origin',
         },
       });
+    }
+    if (pathname === '/scratch/status' && request.method === 'GET') {
+      try {
+        const today = getChisinauDate(new Date());
+        if (!isScratchEventActive(today)) return json({ ok: true, active: false }, 200, origin);
+        if (!env.PROMO_DB) return json({ ok: false, error: 'Serviciul de promoții nu este disponibil.' }, 503, origin);
+        await env.PROMO_DB.prepare('SELECT 1 FROM scratch_attempts LIMIT 1').bind().first();
+        const settings = await getAdminSettings(env);
+        const active = settings.promos.some(promo => promo.enabled && promo.discount > 0);
+        return json({ ok: true, active }, 200, origin);
+      } catch {
+        return json({ ok: false, error: 'Nu am putut verifica jocul promoțional.' }, 503, origin);
+      }
+    }
+    if (pathname === '/scratch/draw' && request.method === 'POST') {
+      if (!env.PROMO_DB) return json({ ok: false, error: 'Serviciul de promoții nu este disponibil.' }, 503, origin);
+      let input;
+      try {
+        input = await request.json();
+      } catch {
+        return json({ ok: false, error: 'Datele jocului nu sunt valide.' }, 400, origin);
+      }
+      const browserId = typeof input?.browserId === 'string' ? input.browserId : '';
+      if (!REVIEW_ORDER_TOKEN_PATTERN.test(browserId)) {
+        return json({ ok: false, error: 'Datele jocului nu sunt valide.' }, 400, origin);
+      }
+      const drawDate = getChisinauDate(new Date());
+      if (!isScratchEventActive(drawDate)) {
+        return json({ ok: false, error: 'Evenimentul promoțional nu este activ.' }, 410, origin);
+      }
+      try {
+        const settings = await getAdminSettings(env);
+        const eligiblePromos = settings.promos.filter(promo => promo.enabled && promo.discount > 0);
+        if (!eligiblePromos.length) {
+          return json({ ok: false, error: 'Nu există coduri active pentru joc.' }, 503, origin);
+        }
+        const browserHash = await getScratchBrowserHash(browserId, env);
+        const roll = crypto.getRandomValues(new Uint32Array(2));
+        const won = doesScratchWin(roll[0]);
+        const promo = won ? eligiblePromos[Math.floor(roll[1] / 0x100000000 * eligiblePromos.length)] : null;
+        await env.PROMO_DB.prepare(`
+          INSERT OR IGNORE INTO scratch_attempts (browser_hash, draw_date, won, promo_code, created_at)
+          VALUES (?, ?, ?, ?, ?)
+        `).bind(browserHash, drawDate, won ? 1 : 0, promo?.code ?? null, Date.now()).run();
+        const attempt = await env.PROMO_DB.prepare(`
+          SELECT won, promo_code
+          FROM scratch_attempts
+          WHERE browser_hash = ? AND draw_date = ?
+        `).bind(browserHash, drawDate).first();
+        if (!attempt) throw new Error('Încercarea promoțională nu a putut fi salvată.');
+        return json({
+          ok: true,
+          won: attempt.won === 1,
+          ...(attempt.won === 1 ? { code: attempt.promo_code } : {}),
+        }, 200, origin);
+      } catch (error) {
+        console.error('Nu s-a putut procesa încercarea promoțională:', error);
+        return json({ ok: false, error: 'Nu s-a putut porni jocul. Încearcă din nou.' }, 503, origin);
+      }
     }
     if (pathname === '/status' && request.method === 'GET') {
       try {

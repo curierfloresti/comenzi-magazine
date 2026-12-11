@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from './worker.js';
+import worker, { doesScratchWin, isScratchEventActive } from './worker.js';
 
 const ORIGIN = 'https://curierfloresti.github.io';
 const PASSWORD = 'test-admin-password';
@@ -44,12 +44,26 @@ class MemoryD1 {
   constructor() {
     this.entries = new Map();
     this.orders = new Map();
+    this.scratchAttempts = new Map();
   }
 
   prepare(query) {
     return {
       bind: (...values) => ({
         run: async () => {
+          if (query.includes('INSERT OR IGNORE INTO scratch_attempts')) {
+            const [browserHash, drawDate, won, promoCode, createdAt] = values;
+            const key = `${browserHash}:${drawDate}`;
+            if (this.scratchAttempts.has(key)) return { success: true, meta: { changes: 0 } };
+            this.scratchAttempts.set(key, {
+              browser_hash: browserHash,
+              draw_date: drawDate,
+              won,
+              promo_code: promoCode,
+              created_at: createdAt,
+            });
+            return { success: true, meta: { changes: 1 } };
+          }
           if (query.includes('DELETE FROM promo_entries')) {
             for (const [key, entry] of this.entries) {
               if (entry.expires_at <= values[0]) this.entries.delete(key);
@@ -97,6 +111,11 @@ class MemoryD1 {
           return { success: true };
         },
         first: async () => {
+          if (query.includes('FROM scratch_attempts')) {
+            const [browserHash, drawDate] = values;
+            if (browserHash === undefined) return null;
+            return this.scratchAttempts.get(`${browserHash}:${drawDate}`) || null;
+          }
           if (query.includes('SELECT COUNT(*) AS completed_orders')) {
             const [entryId] = values;
             const orders = [...this.orders.values()]
@@ -349,6 +368,55 @@ test('requires D1 before validating promo codes or accepting new orders', async 
   const orderResponse = await worker.fetch(makeRequest('/', { method: 'POST', body: {} }), env);
   assert.equal(orderResponse.status, 503);
   assert.match((await readJson(orderResponse)).error, /D1/u);
+});
+
+test('scratch event runs once per browser per Chisinau day and uses active instant discounts', async () => {
+  assert.equal(doesScratchWin(0x7fffffff), true);
+  assert.equal(doesScratchWin(0x80000000), false);
+  assert.equal(isScratchEventActive('2026-12-11'), true);
+  assert.equal(isScratchEventActive('2026-12-30'), true);
+  assert.equal(isScratchEventActive('2026-12-31'), false);
+
+  const env = createEnv();
+  const settings = await readJson(await worker.fetch(makeRequest('/admin/settings', { password: PASSWORD }), env));
+  settings.promos = [
+    { code: 'SHIP10', enabled: true, discount: 10, reward: 0 },
+    { code: 'FIFTH', enabled: true, discount: 0, reward: 20 },
+    { code: 'OFF20', enabled: false, discount: 20, reward: 0 },
+  ];
+  await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST', password: PASSWORD, body: settings,
+  }), env);
+
+  const publicStatus = await readJson(await worker.fetch(makeRequest('/scratch/status'), env));
+  assert.deepEqual(publicStatus, { ok: true, active: true });
+
+  const browserId = '33333333-3333-4333-8333-333333333333';
+  const draw = () => worker.fetch(makeRequest('/scratch/draw', {
+    method: 'POST', body: { browserId },
+  }), env);
+  const invalid = await worker.fetch(makeRequest('/scratch/draw', {
+    method: 'POST', body: { browserId: 'not-a-browser-id' },
+  }), env);
+  assert.equal(invalid.status, 400);
+
+  const [firstResponse, concurrentResponse] = await Promise.all([draw(), draw()]);
+  const first = await readJson(firstResponse);
+  const concurrent = await readJson(concurrentResponse);
+  assert.equal(firstResponse.status, 200);
+  assert.equal(typeof first.won, 'boolean');
+  if (first.won) assert.equal(first.code, 'SHIP10');
+  assert.deepEqual(concurrent, first);
+  assert.deepEqual(await readJson(await draw()), first);
+  assert.equal(env.PROMO_DB.scratchAttempts.size, 1);
+
+  settings.promos = [{ code: 'FIFTH', enabled: true, discount: 0, reward: 20 }];
+  await worker.fetch(makeRequest('/admin/settings', {
+    method: 'POST', password: PASSWORD, body: settings,
+  }), env);
+  assert.deepEqual(await readJson(await worker.fetch(makeRequest('/scratch/status'), env)), {
+    ok: true, active: false,
+  });
 });
 
 test('one phone can reserve one code for 30 days and selected discounts track later orders automatically', async t => {
