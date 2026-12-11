@@ -468,6 +468,7 @@
       'Aplică':'Применить',
       'Aplică codul promoțional':'Применить промокод',
       'Continuă comanda':'Продолжить заказ',
+      'Mergi la comandă':'Перейти к заказу',
       'Ai câștigat!':'Вы выиграли!',
       'Introdu numărul de telefon pentru a aplica codul promoțional.':'Введите номер телефона, чтобы применить промокод.',
       'Codul a fost completat. Introdu numărul de telefon pentru activarea automată a reducerii.':'Промокод заполнен. Введите номер телефона, чтобы скидка применилась автоматически.',
@@ -940,8 +941,14 @@
           const continueButton=document.createElement('button');
           continueButton.type='button';
           continueButton.dataset.continueScratchOrder='true';
-          continueButton.textContent=translateText('Continuă comanda');
+          continueButton.textContent=translateText('Mergi la comandă');
           scratchResult.append(continueButton);
+        }else{
+          const closeButton=document.createElement('button');
+          closeButton.type='button';
+          closeButton.dataset.closeScratchResult='true';
+          closeButton.textContent=translateText('Închide');
+          scratchResult.append(closeButton);
         }
       }else if(scratchAttempt?.won){
         const code=document.createElement('strong');
@@ -1088,8 +1095,10 @@
       scratchFireworksFrame=requestAnimationFrame(frame);
     }
     scratchResult.addEventListener('click',event=>{
-      if(!event.target.closest('[data-continue-scratch-order]'))return;
+      const continueButton=event.target.closest('[data-continue-scratch-order]');
+      if(!continueButton&&!event.target.closest('[data-close-scratch-result]'))return;
       scratchDialog.close();
+      if(!continueButton)return;
       const nameInput=form.elements.namedItem('name');
       const streetInput=form.elements.namedItem('street');
       const nextTarget=scratchPromoPendingActivation?phoneInput
