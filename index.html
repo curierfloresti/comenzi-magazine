@@ -863,7 +863,19 @@
     const scratchTestStatus=document.getElementById('scratch-test-status');
     const scratchTestReveal=document.getElementById('scratch-test-reveal');
     const scratchTestStorageKey='comenzi-magazine-scratch-demo-v1';
-    const scratchTestEnabled=new URLSearchParams(location.search).get('test-scratch')==='1';
+    const scratchTestParams=new URLSearchParams(location.search);
+    const scratchTestEnabled=scratchTestParams.get('test-scratch')==='1';
+    const scratchTestReset=scratchTestEnabled&&scratchTestParams.get('scratch-reset')==='1';
+    if(scratchTestReset){
+      try{
+        localStorage.removeItem(scratchTestStorageKey);
+      }catch(error){
+        console.error('Nu s-a putut reseta încercarea demonstrativă:',error);
+      }
+      scratchTestParams.delete('scratch-reset');
+      const nextQuery=scratchTestParams.toString();
+      history.replaceState(null,'',`${location.pathname}${nextQuery?`?${nextQuery}`:''}${location.hash}`);
+    }
     scratchTestEntry.hidden=!scratchTestEnabled;
     function scratchTestDay(){
       const parts=new Intl.DateTimeFormat('en-CA',{

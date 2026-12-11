@@ -46,7 +46,7 @@ Catalogul Panda afișează 24 de produse și prețurile într-o singură listă,
 
 Catalogul Samurai Sushi include Uramaki, Tempura, Gunkan, Hossomaki, Nigiri, Poke Bowl, Roll Dog, Sushi Burger și Seturi, cu produse selectabile, fotografiile disponibile și prețurile din meniurile furnizate. Cele 25 de seturi vizibile în capturile de meniu au fotografii asociate individual; produsele adăugate sunt Lovitura Samuraiului, Set Aiko și Set California. PDF-ul Uramaki include fotografii pentru primele 10 produse; celelalte produse nu au fotografii în fișier. Uramaki și Tempura permit alegerea porției de 4 sau 8 bucăți folosind prețurile din fotografiile meniului. Hossomaki oferă aceleași opțiuni, iar până la primirea unui preț separat pentru fiecare porție folosește prețul listat în PDF.
 
-Modul demonstrativ „Răzuiește și câștigă” este disponibil doar cu parametrul `?test-scratch=1` la adresa site-ului. Folosește o încercare pe zi per browser, stocată local, și o probabilitate de câștig de 20%; codul afișat este `DEMO-LIVRARE` și nu este valid pentru comenzi. Modul este doar o previzualizare, nu o limitare sigură împotriva folosirii repetate.
+Modul demonstrativ „Răzuiește și câștigă” este disponibil doar cu parametrul `?test-scratch=1` la adresa site-ului. Folosește o încercare pe zi per browser, stocată local, și o probabilitate de câștig de 20%; codul afișat este `DEMO-LIVRARE` și nu este valid pentru comenzi. Pentru a reseta o singură dată încercarea de test din browserul curent, adaugă `&scratch-reset=1`; parametrul se elimină automat după resetare. Modul este doar o previzualizare, nu o limitare sigură împotriva folosirii repetate.
 
 ## Publicare GitHub Pages
 
