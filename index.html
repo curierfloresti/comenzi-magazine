@@ -953,6 +953,7 @@
       }
       scratchStage.hidden=!scratchAttempt;
       scratchCover.hidden=Boolean(scratchAttempt?.revealed);
+      scratchCover.style.display=scratchAttempt?.revealed?'none':'';
       if(scratchAttempt&&!scratchAttempt.revealed&&scratchCover.dataset.ready!=='true'){
         drawScratchCover();
         scratchCover.dataset.ready='true';
@@ -1013,12 +1014,12 @@
     function revealScratchResult(){
       if(!scratchAttempt||scratchAttempt.revealed)return;
       scratchAttempt.revealed=true;
-      if(saveScratchAttempt(scratchAttempt)){
-        renderScratchAttempt();
-        if(scratchAttempt.won){
-          launchScratchFireworks();
-          activateScratchPromoCode(scratchAttempt.code);
-        }
+      const saved=saveScratchAttempt(scratchAttempt);
+      renderScratchAttempt();
+      if(!saved)scratchStatus.textContent=translateText('Nu s-a putut salva rezultatul. Încearcă din nou.');
+      if(scratchAttempt.won){
+        launchScratchFireworks();
+        activateScratchPromoCode(scratchAttempt.code);
       }
     }
     function launchScratchFireworks(){
