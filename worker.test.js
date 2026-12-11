@@ -405,7 +405,10 @@ test('scratch event runs once per browser per Chisinau day and uses active insta
   const concurrent = await readJson(concurrentResponse);
   assert.equal(firstResponse.status, 200);
   assert.equal(typeof first.won, 'boolean');
-  if (first.won) assert.equal(first.code, 'SHIP10');
+  if (first.won) {
+    assert.equal(first.code, 'SHIP10');
+    assert.equal(first.discount, 10);
+  }
   assert.deepEqual(concurrent, first);
   assert.deepEqual(await readJson(await draw()), first);
   assert.equal(env.PROMO_DB.scratchAttempts.size, 1);

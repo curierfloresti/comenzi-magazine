@@ -568,10 +568,14 @@ export default {
           WHERE browser_hash = ? AND draw_date = ?
         `).bind(browserHash, drawDate).first();
         if (!attempt) throw new Error('Încercarea promoțională nu a putut fi salvată.');
+        const prize = attempt.won === 1
+          ? settings.promos.find(item => item.code === attempt.promo_code)
+          : null;
+        if (attempt.won === 1 && !prize) throw new Error('Codul câștigător nu mai este configurat.');
         return json({
           ok: true,
           won: attempt.won === 1,
-          ...(attempt.won === 1 ? { code: attempt.promo_code } : {}),
+          ...(prize ? { code: prize.code, discount: prize.discount } : {}),
         }, 200, origin);
       } catch (error) {
         console.error('Nu s-a putut procesa încercarea promoțională:', error);

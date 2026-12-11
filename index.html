@@ -105,7 +105,6 @@
     .scratch-result strong { color:#9c1f1b; font-size:24px; overflow-wrap:anywhere; }
     .scratch-cover { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:crosshair; }
     .scratch-fireworks { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; }
-    .scratch-copy-button { position:relative; z-index:3; }
     .scratch-status { min-height:0; color:#9c261e; font-size:14px; font-weight:700; }
     .eyebrow { color:var(--green); font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.13em; }
     h1 { margin:8px 0 10px; font-size:clamp(38px,7vw,60px); line-height:1.02; letter-spacing:-.065em; }
@@ -332,7 +331,6 @@
         <canvas class="scratch-cover" id="scratch-cover" aria-label="Răzuiește pentru a vedea codul promoțional"></canvas>
       </div>
       <p class="scratch-status" id="scratch-status" role="status" aria-live="polite"></p>
-      <button id="scratch-close" type="button">Închide</button>
     </dialog>
     <form id="order-form" novalidate>
       <section class="panel glass" aria-labelledby="store-heading">
@@ -467,12 +465,9 @@
       'Introdu codul dacă ai unul':'Введите промокод, если он у вас есть',
       'Aplică':'Применить',
       'Aplică codul promoțional':'Применить промокод',
-      'Copiază codul':'Скопировать промокод',
       'Continuă comanda':'Продолжить заказ',
       'Ai câștigat!':'Вы выиграли!',
       'Introdu numărul de telefon pentru a aplica codul promoțional.':'Введите номер телефона, чтобы применить промокод.',
-      'Codul a fost copiat!':'Промокод скопирован!',
-      'Nu s-a putut copia codul. Selectează-l și copiază-l manual.':'Не удалось скопировать промокод. Выделите его и скопируйте вручную.',
       'Codul a fost completat. Introdu numărul de telefon pentru activarea automată a reducerii.':'Промокод заполнен. Введите номер телефона, чтобы скидка применилась автоматически.',
       'Introdu numărul de telefon și codul promoțional dacă îl deții.':'Введите номер телефона и промокод, если он у вас есть.',
       'Se verifică codul promoțional…':'Проверяем промокод…',
@@ -861,7 +856,7 @@
     const scratchCover=document.getElementById('scratch-cover');
     const scratchFireworks=document.getElementById('scratch-fireworks');
     const scratchStatus=document.getElementById('scratch-status');
-    const scratchStorageKey='comenzi-magazine-scratch-attempt-v1';
+    const scratchStorageKey='comenzi-magazine-scratch-attempt-v2';
     const scratchBrowserKey='comenzi-magazine-scratch-browser-v1';
     let scratchAttempt=null,scratchPointerDown=false,scratchRequestPending=false,scratchEventRequest=0,scratchFireworksPlayed=false,scratchFireworksFrame=0;
     function scratchDay(){
@@ -878,7 +873,7 @@
         const attempt=JSON.parse(saved);
         if(!attempt||typeof attempt!=='object'||typeof attempt.day!=='string'
           ||typeof attempt.won!=='boolean'||typeof attempt.revealed!=='boolean'
-          ||(attempt.won&&typeof attempt.code!=='string')){
+          ||(attempt.won&&(typeof attempt.code!=='string'||!Number.isInteger(attempt.discount)||attempt.discount<=0))){
           throw new Error('Datele încercării nu sunt valide.');
         }
         return {attempt:attempt.day===scratchDay()?attempt:null};
@@ -931,19 +926,15 @@
         if(scratchAttempt.won){
           const winMessage=document.createElement('span');
           winMessage.className='scratch-win-message';
-          winMessage.textContent=translateText('Ai câștigat!');
+          winMessage.textContent=currentLanguage==='ru'
+            ?`Вы выиграли скидку ${scratchAttempt.discount} леев на доставку!`
+            :`Ai câștigat o reducere de ${scratchAttempt.discount} lei la livrare!`;
           scratchResult.append(winMessage);
         }
         const result=document.createElement('strong');
         result.textContent=scratchAttempt.won?scratchAttempt.code:translateText('Mai încearcă mâine!');
         scratchResult.append(result);
         if(scratchAttempt.won){
-          const copyButton=document.createElement('button');
-          copyButton.className='scratch-copy-button';
-          copyButton.type='button';
-          copyButton.dataset.copyScratchCode=scratchAttempt.code;
-          copyButton.textContent=translateText('Copiază codul');
-          scratchResult.append(copyButton);
           const continueButton=document.createElement('button');
           continueButton.type='button';
           continueButton.dataset.continueScratchOrder='true';
@@ -996,13 +987,13 @@
         });
         const result=await response.json();
         if(!response.ok||result.ok!==true||typeof result.won!=='boolean'
-          ||(result.won&&typeof result.code!=='string')){
+          ||(result.won&&(typeof result.code!=='string'||!Number.isInteger(result.discount)||result.discount<=0))){
           throw new Error(typeof result.error==='string'?result.error:'Nu s-a putut porni jocul. Încearcă din nou.');
         }
         scratchAttempt={
           day:scratchDay(),
           won:result.won,
-          ...(result.won?{code:result.code}:{}),
+          ...(result.won?{code:result.code,discount:result.discount}:{}),
           revealed:false,
         };
         if(!saveScratchAttempt(scratchAttempt)){
@@ -1092,42 +1083,22 @@
       };
       scratchFireworksFrame=requestAnimationFrame(frame);
     }
-    async function copyScratchCode(code){
-      try{
-        if(navigator.clipboard?.writeText){
-          await navigator.clipboard.writeText(code);
-        }else{
-          const temporary=document.createElement('textarea');
-          temporary.value=code;
-          temporary.setAttribute('readonly','');
-          temporary.style.position='fixed';
-          temporary.style.opacity='0';
-          document.body.append(temporary);
-          temporary.select();
-          const copied=document.execCommand('copy');
-          temporary.remove();
-          if(!copied)throw new Error('Clipboard unavailable.');
-        }
-        scratchStatus.textContent=translateText('Codul a fost copiat!');
-      }catch(error){
-        console.error('Nu s-a putut copia codul promoțional:',error);
-        scratchStatus.textContent=translateText('Nu s-a putut copia codul. Selectează-l și copiază-l manual.');
-      }
-    }
     scratchResult.addEventListener('click',event=>{
-      const button=event.target.closest('[data-copy-scratch-code]');
-      if(button){
-        copyScratchCode(button.dataset.copyScratchCode);
-      }else if(event.target.closest('[data-continue-scratch-order]')){
-        scratchDialog.close();
-        if(scratchPromoPendingActivation){
-          phoneInput.focus({preventScroll:true});
-          phoneInput.scrollIntoView({
-            behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
-            block:'center',
-          });
-        }
-      }
+      if(!event.target.closest('[data-continue-scratch-order]'))return;
+      scratchDialog.close();
+      const nameInput=form.elements.namedItem('name');
+      const streetInput=form.elements.namedItem('street');
+      const nextTarget=scratchPromoPendingActivation?phoneInput
+        :!orderByStore.size?document.querySelector('.store-card')
+          :!localitySelect.value?(localityPickerTrigger||localitySelect)
+            :!phoneInput.value.trim()?phoneInput
+              :!nameInput.value.trim()?nameInput
+                :!streetInput.value.trim()?streetInput:form;
+      nextTarget.scrollIntoView({
+        behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',
+        block:'center',
+      });
+      if(nextTarget!==form)nextTarget.focus({preventScroll:true});
     });
     function scratchCoverage(){
       const pixels=scratchCover.getContext('2d')
@@ -1171,7 +1142,6 @@
       scratchStage.hidden=false;
       startScratchAttempt();
     });
-    document.getElementById('scratch-close').addEventListener('click',()=>scratchDialog.close());
     scratchDialog.addEventListener('close',()=>{
       scratchCover.dataset.ready='';
       scratchPointerDown=false;
