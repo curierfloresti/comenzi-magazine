@@ -55,14 +55,16 @@
           "provider": {
             "@id": "https://curierfloresti.github.io/comenzi-magazine/#organization"
           },
-          "areaServed": {
-            "@type": "City",
-            "name": "Florești",
-            "containedInPlace": {
-              "@type": "Country",
-              "name": "Republica Moldova"
-            }
-          }
+          "areaServed": [
+            "Florești",
+            "Vărvăreuca",
+            "Ghindești",
+            "Mărculești",
+            "Lunga",
+            "Gura Căinarului",
+            "Gura Camencii",
+            "Gvozdova"
+          ]
         }
       ]
     }
@@ -122,6 +124,10 @@
     form#order-form { display:grid; gap:16px; }
     .glass { border:1px solid var(--line); border-radius:24px; background:var(--glass); backdrop-filter:blur(24px) saturate(170%); -webkit-backdrop-filter:blur(24px) saturate(170%); box-shadow:0 18px 45px rgba(39,70,52,.10),inset 0 1px 0 rgba(255,255,255,.85); }
     .panel { padding:22px; }
+    .delivery-areas { margin:20px 0; }
+    .delivery-areas h2 { margin:0 0 14px; font-size:clamp(20px,4vw,25px); letter-spacing:-.03em; }
+    .delivery-area-list { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+    .delivery-area-list li { padding:8px 12px; border:1px solid rgba(36,123,86,.16); border-radius:999px; background:rgba(255,255,255,.62); color:var(--ink); font-size:14px; font-weight:650; }
     .step-title { display:flex; align-items:center; gap:11px; margin:0 0 18px; font-size:19px; letter-spacing:-.025em; }
     .step { width:31px; height:31px; display:grid; place-items:center; border-radius:50%; background:rgba(36,123,86,.12); color:var(--green); font-size:14px; }
     .stores { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
@@ -383,6 +389,19 @@
       <button class="submit" id="submit-button" type="submit">Trimite comanda&nbsp; →</button>
       <p class="privacy">Datele introduse vor fi folosite pentru procesarea și confirmarea comenzii.<span id="phone-contact"><br>Pentru informații și neclarități, apelați la tel. <a href="tel:060304052">060304052</a>.</span></p>
     </form>
+    <section class="panel glass delivery-areas" aria-labelledby="delivery-areas-heading">
+      <h2 id="delivery-areas-heading">Zone de livrare în raionul Florești</h2>
+      <ul class="delivery-area-list">
+        <li>Florești</li>
+        <li>Vărvăreuca</li>
+        <li>Ghindești</li>
+        <li>Mărculești</li>
+        <li>Lunga</li>
+        <li>Gura Căinarului</li>
+        <li>Gura Camencii</li>
+        <li>Gvozdova</li>
+      </ul>
+    </section>
     <section class="panel glass" id="reviews" aria-labelledby="reviews-heading">
       <h2 class="step-title" id="reviews-heading"><span class="step">★</span> Recenzii de la clienți</h2>
       <p class="hint">Poți lăsa o recenzie după ce trimiți o comandă.</p>
@@ -459,6 +478,15 @@
       'Răzuiește și câștigă reduceri la livrare':'Сотри и выиграй скидку на доставку',
       'Curier Rapid Florești: livrare din magazinele din Florești și satele din apropiere. Telefon 060304052, Telegram @AndrianG2.':'Курьер Rapid Флорешть: доставка из магазинов Флорешть и близлежащих сёл. Телефон 060304052, Telegram @AndrianG2.',
       'Alege magazinele și produsele':'Выберите магазины и товары',
+      'Zone de livrare în raionul Florești':'Зоны доставки в Флорештском районе',
+      'Florești':'Флорешть',
+      'Vărvăreuca':'Вэрвэреука',
+      'Ghindești':'Гиндешть',
+      'Mărculești':'Мэркулешть',
+      'Lunga':'Лунга',
+      'Gura Căinarului':'Гура-Кэйнарулуй',
+      'Gura Camencii':'Гура-Камений',
+      'Gvozdova':'Гвоздова',
       'Pizza':'Пицца',
       'Pizza și băuturi':'Пицца и напитки',
       'Sushi și role':'Суши и роллы',
