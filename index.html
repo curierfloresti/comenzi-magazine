@@ -153,7 +153,7 @@
     .delivery-area-more summary { width:max-content; display:flex; align-items:center; justify-content:center; min-height:42px; padding:9px 16px; border:1px solid rgba(255,255,255,.76); border-radius:999px; background:rgba(255,255,255,.38); backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%); box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 6px 18px rgba(28,55,43,.12); color:var(--ink); font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; list-style:none; cursor:pointer; transition:background .18s ease,box-shadow .18s ease,transform .18s ease; }
     .delivery-area-more summary::-webkit-details-marker { display:none; }
     .delivery-area-more summary:hover { background:rgba(255,255,255,.62); box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 9px 22px rgba(28,55,43,.16); }
-    .delivery-area-more[open] summary { border-color:rgba(36,123,86,.42); background:rgba(36,123,86,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 6px 18px rgba(36,123,86,.22); }
+    .delivery-area-more[open] summary { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(16px,env(safe-area-inset-bottom)); z-index:30; border-color:rgba(36,123,86,.42); background:rgba(36,123,86,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 6px 18px rgba(36,123,86,.22); }
     .delivery-area-more[open] summary:hover { background:rgba(36,123,86,.34); }
     .delivery-area-more summary:active { transform:scale(.97); }
     .delivery-area-more summary:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
