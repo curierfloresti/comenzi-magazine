@@ -2816,17 +2816,33 @@
         console.error('Nu s-au putut încărca setările site-ului:',error);
       }
     }
+    function recordSiteVisit(){
+      return fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
+        .then(response=>{
+          if(!response.ok)throw new Error('Nu s-a putut înregistra accesarea site-ului.');
+        });
+    }
     try{
       if(localStorage.getItem('comenzi-magazine-admin-device')!=='true'){
-        fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
-          .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
-          .catch(error=>console.error('Nu s-a putut înregistra accesarea site-ului:',error));
+        const visitTimestampKey='comenzi-magazine-last-visit';
+        const now=Date.now();
+        const lastVisit=Number(localStorage.getItem(visitTimestampKey));
+        if(!Number.isFinite(lastVisit)||lastVisit<=0||lastVisit>now||now-lastVisit>=30*60*1000){
+          const visitTimestamp=String(now);
+          localStorage.setItem(visitTimestampKey,visitTimestamp);
+          recordSiteVisit().catch(error=>{
+            try{
+              if(localStorage.getItem(visitTimestampKey)===visitTimestamp)localStorage.removeItem(visitTimestampKey);
+            }catch(storageError){
+              console.warn('Marcajul vizitei nu a putut fi șters:',storageError);
+            }
+            console.error('Nu s-a putut înregistra accesarea site-ului:',error);
+          });
+        }
       }
     }catch(error){
-      console.warn('Nu s-a putut verifica excluderea vizitelor de administrator:',error);
-      fetch(new URL('visit',ORDER_API_URL),{method:'POST',cache:'no-store'})
-        .then(response=>{if(!response.ok)console.error('Nu s-a putut înregistra accesarea site-ului.');})
-        .catch(fetchError=>console.error('Nu s-a putut înregistra accesarea site-ului:',fetchError));
+      console.warn('Nu s-a putut verifica excluderea sau intervalul vizitelor:',error);
+      recordSiteVisit().catch(fetchError=>console.error('Nu s-a putut înregistra accesarea site-ului:',fetchError));
     }
     refreshPublicSettings();
     setInterval(refreshPublicSettings,60000);
