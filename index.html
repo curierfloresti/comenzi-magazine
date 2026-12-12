@@ -57,13 +57,34 @@
           },
           "areaServed": [
             "Florești",
+            "Spital",
             "Vărvăreuca",
-            "Ghindești",
+            "Bobulești",
+            "Alexeevca",
+            "Gura Camencii",
+            "Pensiunea La Iepuraș",
             "Mărculești",
             "Lunga",
             "Gura Căinarului",
-            "Gura Camencii",
-            "Gvozdova"
+            "Gvozdova",
+            "Cenușa",
+            "Roșietici",
+            "Ghindești",
+            "Prajila",
+            "Răduleni Vechi",
+            "Rogojeni",
+            "Sevirova",
+            "Cașunca",
+            "Vadeni",
+            "Putinești",
+            "Ciripcău",
+            "Trifănești",
+            "Ciutulești",
+            "Nicolaevca",
+            "Izvoare",
+            "Domulgeni",
+            "Temeleuți",
+            "Ștefănești"
           ]
         }
       ]
@@ -128,6 +149,15 @@
     .delivery-areas h2 { margin:0 0 14px; font-size:clamp(20px,4vw,25px); letter-spacing:-.03em; }
     .delivery-area-list { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
     .delivery-area-list li { padding:8px 12px; border:1px solid rgba(36,123,86,.16); border-radius:999px; background:rgba(255,255,255,.62); color:var(--ink); font-size:14px; font-weight:650; }
+    .delivery-area-more { margin-top:10px; }
+    .delivery-area-more summary { width:max-content; display:flex; align-items:center; justify-content:center; min-height:42px; padding:9px 16px; border:1px solid rgba(255,255,255,.76); border-radius:999px; background:rgba(255,255,255,.38); backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%); box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 6px 18px rgba(28,55,43,.12); color:var(--ink); font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; list-style:none; cursor:pointer; transition:background .18s ease,box-shadow .18s ease,transform .18s ease; }
+    .delivery-area-more summary::-webkit-details-marker { display:none; }
+    .delivery-area-more summary:hover { background:rgba(255,255,255,.62); box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 9px 22px rgba(28,55,43,.16); }
+    .delivery-area-more summary:active { transform:scale(.97); }
+    .delivery-area-more summary:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+    .delivery-area-more .delivery-area-less,.delivery-area-more[open] .delivery-area-more-label { display:none; }
+    .delivery-area-more[open] .delivery-area-less { display:inline; }
+    .delivery-area-more .delivery-area-list { margin-top:10px; }
     .step-title { display:flex; align-items:center; gap:11px; margin:0 0 18px; font-size:19px; letter-spacing:-.025em; }
     .step { width:31px; height:31px; display:grid; place-items:center; border-radius:50%; background:rgba(36,123,86,.12); color:var(--green); font-size:14px; }
     .stores { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
@@ -401,6 +431,32 @@
         <li>Gura Camencii</li>
         <li>Gvozdova</li>
       </ul>
+      <details class="delivery-area-more">
+        <summary><span class="delivery-area-more-label">etc…</span><span class="delivery-area-less">Ascunde</span></summary>
+        <ul class="delivery-area-list">
+          <li>Spital</li>
+          <li>Bobulești</li>
+          <li>Alexeevca</li>
+          <li>Pensiunea La Iepuraș</li>
+          <li>Cenușa</li>
+          <li>Roșietici</li>
+          <li>Prajila</li>
+          <li>Răduleni Vechi</li>
+          <li>Rogojeni</li>
+          <li>Sevirova</li>
+          <li>Cașunca</li>
+          <li>Vadeni</li>
+          <li>Putinești</li>
+          <li>Ciripcău</li>
+          <li>Trifănești</li>
+          <li>Ciutulești</li>
+          <li>Nicolaevca</li>
+          <li>Izvoare</li>
+          <li>Domulgeni</li>
+          <li>Temeleuți</li>
+          <li>Ștefănești</li>
+        </ul>
+      </details>
     </section>
     <section class="panel glass" id="reviews" aria-labelledby="reviews-heading">
       <h2 class="step-title" id="reviews-heading"><span class="step">★</span> Recenzii de la clienți</h2>
@@ -479,14 +535,8 @@
       'Curier Rapid Florești: livrare din magazinele din Florești și satele din apropiere. Telefon 060304052, Telegram @AndrianG2.':'Курьер Rapid Флорешть: доставка из магазинов Флорешть и близлежащих сёл. Телефон 060304052, Telegram @AndrianG2.',
       'Alege magazinele și produsele':'Выберите магазины и товары',
       'Zone de livrare în raionul Florești':'Зоны доставки в Флорештском районе',
-      'Florești':'Флорешть',
-      'Vărvăreuca':'Вэрвэреука',
-      'Ghindești':'Гиндешть',
-      'Mărculești':'Мэркулешть',
-      'Lunga':'Лунга',
-      'Gura Căinarului':'Гура-Кэйнарулуй',
-      'Gura Camencii':'Гура-Камений',
-      'Gvozdova':'Гвоздова',
+      'etc…':'и другие…',
+      'Ascunde':'Скрыть',
       'Pizza':'Пицца',
       'Pizza și băuturi':'Пицца и напитки',
       'Sushi și role':'Суши и роллы',
@@ -758,6 +808,7 @@
       const trimmed=text.trim();
       if(trimmed!==text&&Object.prototype.hasOwnProperty.call(RU_TEXT,trimmed))return text.replace(trimmed,RU_TEXT[trimmed]);
       if(Object.prototype.hasOwnProperty.call(RU_TEXT,text))return RU_TEXT[text];
+      if(Object.prototype.hasOwnProperty.call(RU_LOCALITIES,text))return RU_LOCALITIES[text];
       const locality=text.match(/^(.+?) — (\d+) lei$/);
       if(locality)return `${RU_LOCALITIES[locality[1]]||locality[1]} — ${locality[2]} леев`;
       const productCount=text.match(/^(\d+) produse$/);
