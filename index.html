@@ -150,15 +150,15 @@
     .delivery-area-list { display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
     .delivery-area-list li { padding:8px 12px; border:1px solid rgba(36,123,86,.16); border-radius:999px; background:rgba(255,255,255,.62); color:var(--ink); font-size:14px; font-weight:650; }
     .delivery-area-more { margin-top:10px; }
-    .delivery-area-more summary { width:max-content; display:flex; align-items:center; justify-content:center; min-height:42px; padding:9px 16px; border:1px solid rgba(255,255,255,.76); border-radius:999px; background:rgba(255,255,255,.38); backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%); box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 6px 18px rgba(28,55,43,.12); color:var(--ink); font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; list-style:none; cursor:pointer; transition:background .18s ease,box-shadow .18s ease,transform .18s ease; }
+    .delivery-area-more summary { width:max-content; display:flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:9px 16px; border:1px solid rgba(255,255,255,.76); border-radius:999px; background:rgba(255,255,255,.38); backdrop-filter:blur(20px) saturate(180%); -webkit-backdrop-filter:blur(20px) saturate(180%); box-shadow:inset 0 1px 0 rgba(255,255,255,.88),0 6px 18px rgba(28,55,43,.12); color:var(--ink); font:700 14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; list-style:none; cursor:pointer; transition:background .18s ease,box-shadow .18s ease,transform .18s ease; }
     .delivery-area-more summary::-webkit-details-marker { display:none; }
     .delivery-area-more summary:hover { background:rgba(255,255,255,.62); box-shadow:inset 0 1px 0 rgba(255,255,255,.94),0 9px 22px rgba(28,55,43,.16); }
-    .delivery-area-more[open] summary { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(16px,env(safe-area-inset-bottom)); z-index:30; border-color:rgba(36,123,86,.42); background:rgba(36,123,86,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 6px 18px rgba(36,123,86,.22); }
+    .delivery-area-more[open] summary { position:fixed; right:max(16px,env(safe-area-inset-right)); bottom:max(16px,env(safe-area-inset-bottom)); z-index:30; width:48px; height:48px; min-height:48px; padding:0; border-color:rgba(36,123,86,.42); background:rgba(36,123,86,.25); box-shadow:inset 0 1px 0 rgba(255,255,255,.84),0 6px 18px rgba(36,123,86,.22); }
     .delivery-area-more[open] summary:hover { background:rgba(36,123,86,.34); }
     .delivery-area-more summary:active { transform:scale(.97); }
     .delivery-area-more summary:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
-    .delivery-area-more .delivery-area-less,.delivery-area-more[open] .delivery-area-more-label { display:none; }
-    .delivery-area-more[open] .delivery-area-less { display:inline; }
+    .delivery-area-more .delivery-area-less,.delivery-area-more .delivery-area-arrow-up,.delivery-area-more[open] .delivery-area-more-label,.delivery-area-more[open] .delivery-area-arrow-down { display:none; }
+    .delivery-area-more[open] .delivery-area-less,.delivery-area-more[open] .delivery-area-arrow-up { display:inline; }
     .delivery-area-more .delivery-area-list { margin-top:10px; }
     .step-title { display:flex; align-items:center; gap:11px; margin:0 0 18px; font-size:19px; letter-spacing:-.025em; }
     .step { width:31px; height:31px; display:grid; place-items:center; border-radius:50%; background:rgba(36,123,86,.12); color:var(--green); font-size:14px; }
@@ -434,7 +434,7 @@
         <li>Gvozdova</li>
       </ul>
       <details class="delivery-area-more">
-        <summary><span class="delivery-area-more-label">etc…</span><span class="delivery-area-less">Ascunde</span></summary>
+        <summary><span class="delivery-area-more-label">etc…</span><span class="delivery-area-arrow delivery-area-arrow-down" aria-hidden="true">↓</span><span class="delivery-area-less visually-hidden">Restrânge lista</span><span class="delivery-area-arrow delivery-area-arrow-up" aria-hidden="true">↑</span></summary>
         <ul class="delivery-area-list">
           <li>Spital</li>
           <li>Bobulești</li>
@@ -538,7 +538,7 @@
       'Alege magazinele și produsele':'Выберите магазины и товары',
       'Zone de livrare în raionul Florești':'Зоны доставки в Флорештском районе',
       'etc…':'и другие…',
-      'Ascunde':'Скрыть',
+      'Restrânge lista':'Свернуть список',
       'Pizza':'Пицца',
       'Pizza și băuturi':'Пицца и напитки',
       'Sushi și role':'Суши и роллы',
