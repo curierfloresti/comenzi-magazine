@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="description" content="Curier și livrare la domiciliu în Florești, Moldova și localitățile apropiate. Comandă mâncare și produse de la magazine locale.">
+  <meta name="description" content="Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.">
   <meta name="robots" content="index,follow">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/app-icon-v2-192.png" type="image/png">
@@ -17,7 +17,7 @@
   <meta property="og:locale" content="ro_MD">
   <meta property="og:site_name" content="Curier Florești">
   <meta property="og:title" content="Curier Florești, Moldova | Livrare la domiciliu">
-  <meta property="og:description" content="Comandă mâncare și produse de la magazine locale cu livrare în Florești și localitățile apropiate.">
+  <meta property="og:description" content="Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.">
   <meta property="og:url" content="https://curierfloresti.github.io/comenzi-magazine/">
   <meta property="og:image" content="https://curierfloresti.github.io/comenzi-magazine/assets/curier-rapid-floresti-sarbatori.png">
   <title>Curier Florești, Moldova | Livrare la domiciliu</title>
@@ -30,7 +30,7 @@
           "@id": "https://curierfloresti.github.io/comenzi-magazine/#website",
           "url": "https://curierfloresti.github.io/comenzi-magazine/",
           "name": "Curier Florești",
-          "description": "Comenzi de la magazine locale și livrare la domiciliu în Florești.",
+          "description": "Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.",
           "inLanguage": "ro-MD"
         },
         {
@@ -652,8 +652,7 @@
       'Curier Florești':'Курьер Флорешть',
       'Casa perfectă și curată':'Идеальный и чистый дом',
       'Curier Florești, Moldova | Livrare la domiciliu':'Курьер Флорешть, Молдова | Доставка на дом',
-      'Curier și livrare la domiciliu în Florești, Moldova și localitățile apropiate. Comandă mâncare și produse de la magazine locale.':'Курьерская доставка еды и товаров из местных магазинов Флорешть и близлежащих населённых пунктов Молдовы.',
-      'Comandă mâncare și produse de la magazine locale cu livrare în Florești și localitățile apropiate.':'Заказывайте еду и товары из местных магазинов с доставкой по Флорешть и близлежащим населённым пунктам.',
+      'Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.':'Заказывайте пиццу, суши, шаурму, сладости, фармацевтические и другие товары из магазинов Флорешть. Доставляем во Флорешть, Вэрвэреуке, Гиндешть, Мэркулешть, Лунге и близлежащие села.',
       'Farmacie Medicamente':'Аптека «Медикаменты»',
       'Panda Central Point':'Panda Central Point',
       'Magazin Davidan':'Магазин Davidan'
@@ -747,10 +746,10 @@
         if(element.isConnected)element.setAttribute(attribute,translateText(value));
       });
       document.title=translateText('Curier Florești, Moldova | Livrare la domiciliu');
-      document.querySelector('meta[name="description"]').content=translateText('Curier și livrare la domiciliu în Florești, Moldova și localitățile apropiate. Comandă mâncare și produse de la magazine locale.');
+      document.querySelector('meta[name="description"]').content=translateText('Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.');
       document.querySelector('meta[property="og:locale"]').content=currentLanguage==='ru'?'ru_MD':'ro_MD';
       document.querySelector('meta[property="og:title"]').content=document.title;
-      document.querySelector('meta[property="og:description"]').content=translateText('Comandă mâncare și produse de la magazine locale cu livrare în Florești și localitățile apropiate.');
+      document.querySelector('meta[property="og:description"]').content=translateText('Comandă pizza, sushi, shaorma, dulciuri, produse farmaceutice și alte produse din magazinele din Florești. Livrăm în Florești, Vărvăreuca, Ghindești, Mărculești, Lunga și satele apropiate.');
       document.querySelector('meta[property="og:site_name"]').content=translateText('Curier Florești');
       localitySelect.querySelectorAll('option').forEach(option=>{
         const locality=option.value;
