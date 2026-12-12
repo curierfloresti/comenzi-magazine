@@ -6,6 +6,8 @@ const REVIEW_ORDER_PREFIX = 'review-order:';
 const SITE_VISITS_PREFIX = 'site-visit:';
 const SITE_VISITS_RESET_KEY = 'site-visits-reset-epoch';
 const SITE_ORDERS_PREFIX = 'site-order:';
+const ADMIN_SESSIONS_PREFIX = 'admin-session:';
+const ADMIN_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const PROMO_ENTRY_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 const SCRATCH_EVENT_START_DATE = '2026-12-11';
 const SCRATCH_EVENT_END_DATE = '2026-12-30';
@@ -359,15 +361,10 @@ async function getOrdersStatus(env) {
   return status;
 }
 
-async function hasAdminPassword(request, env) {
-  if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || !env.ORDERS_ADMIN_PASSWORD) return false;
-  const authorization = request.headers.get('Authorization') || '';
-  if (!authorization.startsWith('Bearer ')) return false;
-  const supplied = authorization.slice(7);
-  if (!supplied || supplied.length > 256) return false;
+async function matchesAdminPassword(supplied, expectedPassword) {
   const encoder = new TextEncoder();
   const [expectedHash, suppliedHash] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(env.ORDERS_ADMIN_PASSWORD)),
+    crypto.subtle.digest('SHA-256', encoder.encode(expectedPassword)),
     crypto.subtle.digest('SHA-256', encoder.encode(supplied)),
   ]);
   const expected = new Uint8Array(expectedHash);
@@ -375,6 +372,27 @@ async function hasAdminPassword(request, env) {
   let difference = 0;
   for (let index = 0; index < expected.length; index += 1) difference |= expected[index] ^ actual[index];
   return difference === 0;
+}
+
+async function hasAdminPassword(request, env) {
+  if (typeof env.ORDERS_ADMIN_PASSWORD !== 'string' || !env.ORDERS_ADMIN_PASSWORD) return false;
+  const authorization = request.headers.get('Authorization') || '';
+  if (!authorization.startsWith('Bearer ')) return false;
+  const supplied = authorization.slice(7);
+  if (!supplied || supplied.length > 256) return false;
+  if (await matchesAdminPassword(supplied, env.ORDERS_ADMIN_PASSWORD)) return true;
+  if (!env.ORDERS_STATUS) return false;
+  const sessionKey = await getAdminSessionKey(supplied);
+  return await env.ORDERS_STATUS.get(sessionKey) === '1';
+}
+
+async function getAdminSessionKey(token) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return `${ADMIN_SESSIONS_PREFIX}${Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function createAdminSessionToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
 async function listReviews(env, status) {
@@ -769,8 +787,36 @@ export default {
         || env.ORDERS_ADMIN_PASSWORD.length < 14) {
         return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
       }
+      const authorization = request.headers.get('Authorization') || '';
+      const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
       if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Parola nu este corectă.' }, 401, origin);
-      return json({ ok: true }, 200, origin);
+      const sessionToken = await matchesAdminPassword(supplied, env.ORDERS_ADMIN_PASSWORD)
+        ? createAdminSessionToken()
+        : supplied;
+      try {
+        await env.ORDERS_STATUS.put(await getAdminSessionKey(sessionToken), '1', {
+          expirationTtl: ADMIN_SESSION_TTL_SECONDS,
+        });
+        return json({ ok: true, sessionToken }, 200, origin);
+      } catch (error) {
+        console.error('Nu s-a putut salva sesiunea de administrare:', error);
+        return json({ ok: false, error: 'Nu s-a putut salva sesiunea de administrare.' }, 503, origin);
+      }
+    }
+    if (pathname === '/admin/logout' && request.method === 'POST') {
+      if (!env.ORDERS_STATUS || typeof env.ORDERS_ADMIN_PASSWORD !== 'string'
+        || env.ORDERS_ADMIN_PASSWORD.length < 14) {
+        return json({ ok: false, error: 'Administrarea comenzilor nu este configurată.' }, 503, origin);
+      }
+      if (!await hasAdminPassword(request, env)) return json({ ok: false, error: 'Sesiunea nu mai este validă.' }, 401, origin);
+      const authorization = request.headers.get('Authorization') || '';
+      try {
+        await env.ORDERS_STATUS.delete(await getAdminSessionKey(authorization.slice(7)));
+        return json({ ok: true }, 200, origin);
+      } catch (error) {
+        console.error('Nu s-a putut revoca sesiunea de administrare:', error);
+        return json({ ok: false, error: 'Nu s-a putut încheia sesiunea de administrare.' }, 503, origin);
+      }
     }
     if (pathname === '/admin/reviews' && request.method === 'GET') {
       if (!env.ORDERS_STATUS) return json({ ok: false, error: 'Stocarea recenziilor nu este configurată.' }, 503, origin);

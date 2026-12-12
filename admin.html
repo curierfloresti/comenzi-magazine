@@ -73,6 +73,7 @@
     <form id="login">
       <label for="password">Parola de administrare</label>
       <input id="password" name="password" type="password" autocomplete="current-password" minlength="14" maxlength="256" required>
+      <p class="note">Rămâi autentificat pe acest dispozitiv; sesiunea expiră după 30 de zile fără utilizare. Poți ieși oricând.</p>
       <button type="submit">Verifică parola</button>
     </form>
     <section id="controls" hidden>
@@ -189,6 +190,7 @@
   <script>
     const API='https://comenzitelegram.andriangajona.workers.dev/';
     const ADMIN_DEVICE_MARKER_KEY='comenzi-magazine-admin-device';
+    const ADMIN_SESSION_KEY='comenzi-magazine-admin-session';
     const login=document.getElementById('login');
     const controls=document.getElementById('controls');
     const passwordInput=document.getElementById('password');
@@ -233,7 +235,11 @@
         cache:'no-store',
       });
       const result=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.error||'Nu s-a putut contacta serverul.');
+      if(!response.ok){
+        const error=new Error(result.error||'Nu s-a putut contacta serverul.');
+        error.status=response.status;
+        throw error;
+      }
       return result;
     }
 
@@ -243,6 +249,48 @@
       stateLabel.classList.toggle('closed',isClosed);
       toggleButton.textContent=isClosed?'Deschide comenzile':'Închide comenzile';
       controls.hidden=false;
+    }
+
+    async function openAdmin(){
+      render(await request('status'));
+      login.hidden=true;
+      await refreshPendingReviews();
+      await refreshPromoEntries();
+      await loadSettings();
+    }
+
+    async function restoreAdminSession(){
+      let savedSession='';
+      try{
+        savedSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';
+      }catch(error){
+        console.warn('Sesiunea salvată nu poate fi citită:',error);
+        return;
+      }
+      if(!savedSession)return;
+      password=savedSession;
+      try{
+        const renewedSession=await request('admin/auth',{method:'POST'});
+        if(typeof renewedSession.sessionToken!=='string'||!/^[\da-f]{64}$/u.test(renewedSession.sessionToken)){
+          throw new Error('Serverul nu a returnat o sesiune validă.');
+        }
+        password=renewedSession.sessionToken;
+        try{localStorage.setItem(ADMIN_SESSION_KEY,password);}catch(error){
+          console.warn('Sesiunea reînnoită nu a putut fi salvată:',error);
+        }
+        await openAdmin();
+      }catch(error){
+        password='';
+        if(error.status===401){
+          try{localStorage.removeItem(ADMIN_SESSION_KEY);}catch(storageError){
+            console.warn('Sesiunea expirată nu a putut fi ștearsă:',storageError);
+          }
+          message.textContent='Sesiunea a expirat. Introdu parola pentru a te autentifica din nou.';
+        }else{
+          message.textContent='Sesiunea salvată nu a putut fi verificată. Verifică internetul și reîncarcă pagina.';
+          console.error('Nu s-a putut verifica sesiunea de administrare:',error);
+        }
+      }
     }
 
     function renderPendingReviews(reviews){
@@ -355,22 +403,43 @@
       message.textContent='';
       password=passwordInput.value;
       login.querySelector('button').disabled=true;
+      let sessionCreated=false;
+      let sessionSaveWarning='';
       try{
-        await request('admin/auth',{method:'POST'});
+        const authentication=await request('admin/auth',{method:'POST'});
+        if(typeof authentication.sessionToken==='string'&&/^[\da-f]{64}$/u.test(authentication.sessionToken)){
+          password=authentication.sessionToken;
+          sessionCreated=true;
+          try{
+            localStorage.setItem(ADMIN_SESSION_KEY,password);
+          }catch(error){
+            console.error('Sesiunea nu a putut fi salvată pe acest dispozitiv:',error);
+            sessionSaveWarning='Autentificarea a reușit, dar sesiunea nu a putut fi păstrată pe acest dispozitiv.';
+          }
+        }else if(authentication.ok===true){
+          sessionCreated=true;
+          sessionSaveWarning='Pentru a păstra autentificarea 30 de zile, trebuie actualizat și Worker-ul Cloudflare.';
+        }else{
+          throw new Error('Serverul nu a returnat o sesiune validă.');
+        }
         try{
           localStorage.setItem(ADMIN_DEVICE_MARKER_KEY,'true');
         }catch(error){
           console.error('Nu s-a putut salva excluderea statistică pentru acest dispozitiv:',error);
-          message.textContent='Autentificare reușită, dar acest browser nu a putut salva excluderea vizitelor din statistici.';
+          sessionSaveWarning='Autentificarea a reușit, dar acest browser nu a putut salva toate preferințele dispozitivului.';
         }
-        render(await request('status'));
-        login.hidden=true;
-        await refreshPendingReviews();
-        await refreshPromoEntries();
-        await loadSettings();
+        await openAdmin();
+        if(sessionSaveWarning)message.textContent=sessionSaveWarning;
       }catch(error){
-        password='';
-        passwordInput.value='';
+        if(!sessionCreated){
+          password='';
+          passwordInput.value='';
+        }else if(error.status===401){
+          password='';
+          try{localStorage.removeItem(ADMIN_SESSION_KEY);}catch(storageError){
+            console.warn('Sesiunea invalidă nu a putut fi ștearsă:',storageError);
+          }
+        }
         message.textContent=error.message;
       }finally{
         login.querySelector('button').disabled=false;
@@ -771,14 +840,27 @@
       }
     });
 
-    document.getElementById('logout').addEventListener('click',()=>{
+    document.getElementById('logout').addEventListener('click',async()=>{
+      let logoutMessage='';
+      try{
+        await request('admin/logout',{method:'POST'});
+      }catch(error){
+        logoutMessage='Sesiunea locală a fost ștearsă, dar serverul nu a putut confirma ieșirea.';
+        console.error('Nu s-a putut confirma ieșirea din administrare:',error);
+      }
       password='';
       passwordInput.value='';
+      try{localStorage.removeItem(ADMIN_SESSION_KEY);}catch(error){
+        console.error('Sesiunea locală nu a putut fi ștearsă:',error);
+        logoutMessage='Nu s-a putut șterge sesiunea locală din acest browser.';
+      }
       controls.hidden=true;
       login.hidden=false;
-      message.textContent='';
+      message.textContent=logoutMessage;
       passwordInput.focus();
     });
+
+    restoreAdminSession();
   </script>
 </body>
 </html>

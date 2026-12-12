@@ -10,6 +10,7 @@ class MemoryKV {
   constructor() {
     this.values = new Map();
     this.metadata = new Map();
+    this.expirationTtls = new Map();
   }
 
   async get(key, options = {}) {
@@ -21,11 +22,13 @@ class MemoryKV {
   async put(key, value, options = {}) {
     this.values.set(key, value);
     this.metadata.set(key, options.metadata);
+    if (options.expirationTtl) this.expirationTtls.set(key, options.expirationTtl);
   }
 
   async delete(key) {
     this.values.delete(key);
     this.metadata.delete(key);
+    this.expirationTtls.delete(key);
   }
 
   async list({ prefix, limit, cursor }) {
@@ -176,6 +179,42 @@ function makeRequest(path, { method = 'GET', body, password } = {}) {
 async function readJson(response) {
   return response.json();
 }
+
+test('admin authentication issues a 30-day session that logout revokes', async () => {
+  const env = createEnv();
+  const invalid = await worker.fetch(makeRequest('/admin/auth', {
+    method: 'POST', password: 'wrong-password',
+  }), env);
+  assert.equal(invalid.status, 401);
+
+  const authenticated = await worker.fetch(makeRequest('/admin/auth', {
+    method: 'POST', password: PASSWORD,
+  }), env);
+  assert.equal(authenticated.status, 200);
+  const { sessionToken } = await readJson(authenticated);
+  assert.match(sessionToken, /^[\da-f]{64}$/u);
+  assert.equal([...env.ORDERS_STATUS.values.keys()].some(key => key.includes(sessionToken)), false);
+  const sessionKey = [...env.ORDERS_STATUS.values.keys()].find(key => key.startsWith('admin-session:'));
+  assert.ok(sessionKey);
+  assert.equal(env.ORDERS_STATUS.expirationTtls.get(sessionKey), 30 * 24 * 60 * 60);
+
+  const status = await worker.fetch(makeRequest('/status', { password: sessionToken }), env);
+  assert.equal(status.status, 200);
+
+  const renewed = await worker.fetch(makeRequest('/admin/auth', {
+    method: 'POST', password: sessionToken,
+  }), env);
+  assert.equal(renewed.status, 200);
+  assert.equal((await readJson(renewed)).sessionToken, sessionToken);
+
+  const logout = await worker.fetch(makeRequest('/admin/logout', {
+    method: 'POST', password: sessionToken,
+  }), env);
+  assert.equal(logout.status, 200);
+  assert.equal(env.ORDERS_STATUS.values.has(sessionKey), false);
+  const revokedAdminRequest = await worker.fetch(makeRequest('/admin/reviews', { password: sessionToken }), env);
+  assert.equal(revokedAdminRequest.status, 401);
+});
 
 test('records each site access and protects daily, weekly, monthly, and yearly statistics', async () => {
   const env = createEnv();
